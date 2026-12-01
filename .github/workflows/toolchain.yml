@@ -1,0 +1,64 @@
+name: Blender, Godot and Vulkan
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  toolchain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BLENDER_VERSION: '4.5.3'
+      GODOT_VERSION: '4.7.2'
+      VK_DRIVER_FILES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y vulkan-tools mesa-vulkan-drivers xvfb libxi6 libxrender1 libxxf86vm1 libxfixes3
+      - name: Install pinned Blender and Godot
+        shell: bash
+        run: |
+          bin="$RUNNER_TEMP/foundry-tools"
+          mkdir -p "$bin"
+          blender_archive="blender-${BLENDER_VERSION}-linux-x64"
+          godot_archive="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          curl -fsSL --retry 3 "https://download.blender.org/release/Blender4.5/$blender_archive.tar.xz" -o "$bin/blender.tar.xz"
+          tar -xJf "$bin/blender.tar.xz" -C "$bin"
+          curl -fsSL --retry 3 "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/$godot_archive.zip" -o "$bin/godot.zip"
+          unzip -q "$bin/godot.zip" -d "$bin"
+          ln -s "$bin/$godot_archive" "$bin/godot"
+          echo "$bin" >> "$GITHUB_PATH"
+          echo "$bin/$blender_archive" >> "$GITHUB_PATH"
+      - name: Test Blender GLB export and Godot Vulkan startup
+        shell: bash
+        run: |
+          smoke="$(mktemp -d)"
+          export SMOKE_DIR="$smoke"
+          blender --background --factory-startup --python-exit-code 1 --python-expr 'import bpy, os; bpy.ops.export_scene.gltf(filepath=os.path.join(os.environ["SMOKE_DIR"], "cube.glb"), export_format="GLB")'
+          test -s "$smoke/cube.glb"
+          cat > "$smoke/project.godot" <<'EOF'
+          config_version=5
+          [rendering]
+          renderer/rendering_method="mobile"
+          rendering_device/driver.linuxbsd="vulkan"
+          EOF
+          vulkaninfo --summary
+          godot --headless --path "$smoke" --editor --import
+          xvfb-run -a godot --path "$smoke" --rendering-method mobile --rendering-driver vulkan --quit-after 5 2>&1 | tee "$smoke/vulkan.log"
+          grep -Ei 'Vulkan.*Mobile' "$smoke/vulkan.log"
+      - name: Import and launch the game
+        shell: bash
+        run: |
+          if [[ ! -f project.godot ]]; then
+            echo "::notice::Game sources are pending. The toolchain smoke test ran on a Blender-exported GLB."
+            exit 0
+          fi
+          godot --headless --editor --import
+          xvfb-run -a godot --rendering-method mobile --rendering-driver vulkan --quit-after 30
