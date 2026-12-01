@@ -1,0 +1,15 @@
+config_version=5
+
+[application]
+config/name="Neon Foundry Racing"
+run/main_scene="res://scenes/garage/Walkthrough.tscn"
+
+[display]
+window/size/viewport_width=1152
+window/size/viewport_height=648
+window/stretch/mode="canvas_items"
+window/handheld/orientation=0
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
