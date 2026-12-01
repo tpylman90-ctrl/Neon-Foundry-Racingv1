@@ -2,7 +2,9 @@ config_version=5
 
 [application]
 config/name="Neon Foundry Racing"
-run/main_scene="res://scenes/garage/Walkthrough.tscn"
+run/main_scene="res://scenes/menu/LaunchMenu.tscn"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0.067, 0.09, 0.106, 1)
 
 [display]
 window/size/viewport_width=1152

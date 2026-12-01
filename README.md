@@ -6,6 +6,6 @@ The first playable scene is the Foundry / 01 starter garage with the rear lounge
 
 ## Open the project
 
-Open `project.godot` and run the main scene. The garage was verified with Godot 4.7.2. The Android preset targets ARM64 and retains the garage review renderer. Export with matching Godot templates and a local Android SDK/signing identity. Create the ignored `build/` directory before exporting to `build/Neon-Foundry-Racing.apk`.
+Open `project.godot` and run the main scene. The branded launch screen leads to the main menu. Select **Enter Garage** to load the starter garage. The garage was verified with Godot 4.7.2. The Android preset targets ARM64 and retains the garage review renderer. Export with matching Godot templates and a local Android SDK/signing identity. Create the ignored `build/` directory before exporting to `build/Neon-Foundry-Racing.apk`.
 
 Scene files are under `scenes/garage`, scripts under `scripts/garage`, and the approved runtime models under `assets/garage`.
