@@ -1,0 +1,21 @@
+.godot/
+build/
+android/build/
+export_credentials.cfg
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
+*.log
+
+# Textures extracted by Godot from the approved garage GLBs.
+assets/garage/Foundry01_Cradle_Landed_*.png
+assets/garage/Foundry01_Cradle_Landed_*.jpg
+assets/garage/Foundry_FrontWorkshop_*.png
+assets/garage/Foundry_FrontWorkshop_*.jpg
+assets/garage/Foundry_RearLounge_*.png
+assets/garage/Foundry_RearLounge_*.jpg
+assets/garage/*.png.import
+assets/garage/*.jpg.import
+assets/garage/*.glb.import
