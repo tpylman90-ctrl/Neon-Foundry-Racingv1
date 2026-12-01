@@ -1,5 +1,7 @@
 extends Node3D
 
+const GARAGE_APRON_END := 10.70
+const WORLD_GROUND_END := 413.0
 const BOUNDARY := 165.0
 const PREFETCH := 105.0
 const EVICT_DISTANCE := 135.0
@@ -14,8 +16,13 @@ var previous_district := 0
 
 func _ready() -> void:
     _attach_district(0, load(DISTRICTS[0]) as PackedScene)
-    _solid("Ground", Vector3(34, -.30, 193), Vector3(270,.60,440), Color("#485758"), true)
-    _solid("Apron link",Vector3(0,.015,15.5),Vector3(12,.03,14),Color("#303b42"))
+    # The garage supplies both the surface and the collision up to the apron seam.
+    var ground_length := WORLD_GROUND_END - GARAGE_APRON_END
+    _solid("Ground", Vector3(34, -.30, GARAGE_APRON_END + ground_length / 2),
+        Vector3(270, .60, ground_length), Color("#485758"), true)
+    const LINK_END := 22.50
+    _solid("Apron link", Vector3(0, .015, (GARAGE_APRON_END + LINK_END) / 2),
+        Vector3(12, .03, LINK_END - GARAGE_APRON_END), Color("#303b42"))
     _lane(0,22,368,true)
     _lane(72,22,368,false)
     for z in [22.0,368.0]:

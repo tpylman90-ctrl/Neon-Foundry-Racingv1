@@ -112,6 +112,10 @@ func _make_display() -> void:
     steer_pad = _button("Drag to steer",Vector2(0,-112),Vector2(180,73))
     brake_pad = _button("Brake / Reverse",Vector2(2,-185),Vector2(182,68))
     throttle_pad = _button("Throttle",Vector2(2,-271),Vector2(182,72))
+    if walk_controls.touch_mode:
+        # ScreenTouch handles these buttons. Ignore its emulated mouse events.
+        action.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        view.mouse_filter = Control.MOUSE_FILTER_IGNORE
     for pad in [steer_pad,brake_pad,throttle_pad]:
         pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _set_drive_ui(false)
@@ -143,7 +147,7 @@ func _input(event: InputEvent) -> void:
             _interact()
         if event.physical_keycode == KEY_C and driving:
             _switch_camera()
-    if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
+    if not walk_controls.touch_mode or not (event is InputEventScreenTouch or event is InputEventScreenDrag):
         return
     if event is InputEventScreenTouch:
         if event.pressed and not event.canceled:
@@ -223,7 +227,9 @@ func _set_drive_ui(enabled: bool) -> void:
     for button in [view,steer_pad,brake_pad,throttle_pad]:
         button.visible = enabled
     action.text = "Park & Exit" if enabled else "Enter Cockpit"
-    action.visible = false
+    action.offset_top = -90 if enabled or not walk_controls.touch_mode else -168
+    action.offset_bottom = action.offset_top + 59
+    action.visible = not enabled and player.position.distance_to(craft.position) < 2.65
     metrics.visible = enabled
     if not enabled:
         message.text = ""
