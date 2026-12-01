@@ -34,9 +34,13 @@ jobs:
           mkdir -p "$bin"
           blender_archive="blender-${BLENDER_VERSION}-linux-x64"
           godot_archive="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
-          curl -fsSL --retry 3 "https://download.blender.org/release/Blender4.5/$blender_archive.tar.xz" -o "$bin/blender.tar.xz"
+          echo "Downloading Blender $BLENDER_VERSION"
+          if ! curl -fsSL --retry 3 "https://download.blender.org/release/Blender4.5/$blender_archive.tar.xz" -o "$bin/blender.tar.xz"; then
+            curl -fsSL --retry 3 "https://ftp.halifax.rwth-aachen.de/blender/release/Blender4.5/$blender_archive.tar.xz" -o "$bin/blender.tar.xz"
+          fi
           tar -xJf "$bin/blender.tar.xz" -C "$bin"
-          curl -fsSL --retry 3 "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/$godot_archive.zip" -o "$bin/godot.zip"
+          echo "Downloading Godot $GODOT_VERSION"
+          curl -fsSL --retry 3 --retry-all-errors "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/$godot_archive.zip" -o "$bin/godot.zip"
           unzip -q "$bin/godot.zip" -d "$bin"
           ln -s "$bin/$godot_archive" "$bin/godot"
           echo "$bin" >> "$GITHUB_PATH"
