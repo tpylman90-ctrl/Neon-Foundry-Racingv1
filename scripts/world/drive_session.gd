@@ -1,0 +1,294 @@
+extends Node3D
+
+const MAP := preload("res://scripts/world/practice_world.gd")
+const PARK := Vector3(0,.65,-.46)
+const EXIT := Vector3(-1.45,.89,1.20)
+const TOP_SPEED := 42.0
+
+@onready var player: CharacterBody3D = $Player
+@onready var walk_controls: Node2D = $TouchControls
+var world: Node3D
+var craft := CharacterBody3D.new()
+var cockpit := Camera3D.new()
+var chase := Camera3D.new()
+var display: CanvasLayer
+var message: Label
+var metrics: Label
+var action: Button
+var view: Button
+var throttle_pad: Button
+var brake_pad: Button
+var steer_pad: Button
+var driving := false
+var near_craft := false
+var throttle_finger := -1
+var brake_finger := -1
+var steer_finger := -1
+var steer_start := 0.0
+var touch_steer := 0.0
+var speed := 0.0
+var frame_peak := 0.0
+var crossing_peak := 0.0
+var display_timer := 0.0
+var skyline := false
+
+func _ready() -> void:
+    world = MAP.new()
+    world.name = "PracticeWorld"
+    add_child(world)
+    _make_craft()
+    _make_display()
+    var env: Environment = $Environment.environment.duplicate()
+    var sky_material := ProceduralSkyMaterial.new()
+    sky_material.sky_top_color = Color("#395f78")
+    sky_material.sky_horizon_color = Color("#b3c3b7")
+    sky_material.ground_horizon_color = Color("#758784")
+    var sky := Sky.new()
+    sky.sky_material = sky_material
+    env.sky = sky
+    env.background_mode = Environment.BG_SKY
+    env.fog_enabled = true
+    env.fog_light_color = Color("#91a9ae")
+    env.fog_density = .002
+    env.ambient_light_color = Color("#c4d6db")
+    $Environment.environment = env
+    $Sun.light_energy = 1.03
+    $Sun.directional_shadow_max_distance = 48.0
+
+func _make_craft() -> void:
+    craft.name = "StarterCraft"
+    craft.position = PARK
+    craft.rotation.y = PI
+    craft.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+    add_child(craft)
+    var collision := CollisionShape3D.new()
+    var hull := BoxShape3D.new()
+    hull.size = Vector3(1.36,.55,2.60)
+    collision.shape = hull
+    craft.add_child(collision)
+    _part("Keel",Vector3(0,0,0),Vector3(.92,.36,2.55),Color("#546572"))
+    _part("Nose armor",Vector3(0,.12,-.86),Vector3(.84,.22,.82),Color("#bc7f4b"))
+    _part("Canopy",Vector3(0,.34,.16),Vector3(.53,.32,.91),Color("#233e4c"))
+    for side in [-1,1]:
+        _part("Hover pod",Vector3(.53*side,-.04,.19),Vector3(.31,.29,1.93),Color("#71848b"))
+        _part("Pod light",Vector3(.53*side,-.10,.82),Vector3(.21,.06,.12),Color("#78d9d2"))
+    cockpit.position = Vector3(0,.62,.12)
+    cockpit.fov = 78
+    craft.add_child(cockpit)
+    chase.position = Vector3(0,2.1,4.25)
+    chase.rotation.x = -.27
+    chase.fov = 75
+    craft.add_child(chase)
+
+func _part(label: String, at: Vector3, size: Vector3, color: Color) -> void:
+    var instance := MeshInstance3D.new()
+    instance.name = label
+    var box := BoxMesh.new()
+    box.size = size
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = color
+    mat.roughness = .58
+    box.material = mat
+    instance.mesh = box
+    instance.position = at
+    craft.add_child(instance)
+
+func _make_display() -> void:
+    display = CanvasLayer.new()
+    display.layer = 4
+    add_child(display)
+    message = Label.new()
+    message.position = Vector2(24,57)
+    message.add_theme_font_size_override("font_size",20)
+    display.add_child(message)
+    metrics = Label.new()
+    metrics.position = Vector2(24,18)
+    metrics.add_theme_font_size_override("font_size",20)
+    display.add_child(metrics)
+    action = _button("Enter Cockpit",Vector2(2,-90),Vector2(182,59))
+    action.pressed.connect(_interact)
+    view = _button("Camera",Vector2(2,12),Vector2(132,50))
+    view.pressed.connect(_switch_camera)
+    steer_pad = _button("Drag to steer",Vector2(0,-112),Vector2(180,73))
+    brake_pad = _button("Brake / Reverse",Vector2(2,-185),Vector2(182,68))
+    throttle_pad = _button("Throttle",Vector2(2,-271),Vector2(182,72))
+    for pad in [steer_pad,brake_pad,throttle_pad]:
+        pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _set_drive_ui(false)
+
+func _button(title: String, offset: Vector2, dimensions: Vector2) -> Button:
+    var button := Button.new()
+    button.text = title
+    button.focus_mode = Control.FOCUS_NONE
+    button.add_theme_font_size_override("font_size",21)
+    display.add_child(button)
+    var right := offset.x>0
+    var bottom := offset.y<0
+    button.anchor_left = float(right)
+    button.anchor_right = float(right)
+    button.anchor_top = float(bottom)
+    button.anchor_bottom = float(bottom)
+    button.offset_left = -dimensions.x-24 if right else 24
+    button.offset_top = offset.y
+    button.offset_right = button.offset_left+dimensions.x
+    button.offset_bottom = button.offset_top+dimensions.y
+    return button
+
+func is_board_button_at(point: Vector2) -> bool:
+    return is_instance_valid(action) and action.visible and not driving and action.get_global_rect().has_point(point)
+
+func _input(event: InputEvent) -> void:
+    if event is InputEventKey and event.pressed and not event.echo:
+        if event.physical_keycode == KEY_E:
+            _interact()
+        if event.physical_keycode == KEY_C and driving:
+            _switch_camera()
+    if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
+        return
+    if event is InputEventScreenTouch:
+        if event.pressed and not event.canceled:
+            if action.visible and action.get_global_rect().has_point(event.position):
+                _interact()
+            elif driving and view.get_global_rect().has_point(event.position):
+                _switch_camera()
+            elif driving and throttle_finger == -1 and throttle_pad.get_global_rect().has_point(event.position):
+                throttle_finger = event.index
+            elif driving and brake_finger == -1 and brake_pad.get_global_rect().has_point(event.position):
+                brake_finger = event.index
+            elif driving and steer_finger == -1 and event.position.x < get_viewport().get_visible_rect().size.x*.5:
+                steer_finger = event.index
+                steer_start = event.position.x
+            else:
+                return
+        else:
+            if event.index == throttle_finger:
+                throttle_finger = -1
+            elif event.index == brake_finger:
+                brake_finger = -1
+            elif event.index == steer_finger:
+                steer_finger = -1
+                touch_steer = 0
+            else:
+                return
+    elif driving and event.index == steer_finger:
+        touch_steer = clampf((event.position.x-steer_start)/62.0,-1,1)
+    else:
+        return
+    get_viewport().set_input_as_handled()
+
+func _can_park() -> bool:
+    return Vector2(craft.position.x-PARK.x,craft.position.z-PARK.z).length()<2.65 and absf(speed)<1.05
+
+func _interact() -> void:
+    if not driving and player.position.distance_to(craft.position)<2.65:
+        driving = true
+        player.set_physics_process(false)
+        player.set_process_unhandled_input(false)
+        player.get_node("Capsule").set_deferred("disabled",true)
+        walk_controls.set_process_input(false)
+        walk_controls.hide()
+        $Controls.hide()
+        cockpit.make_current()
+        _set_drive_ui(true)
+    elif driving and _can_park():
+        driving = false
+        speed = 0
+        craft.velocity = Vector3.ZERO
+        craft.position = PARK
+        craft.rotation.y = PI
+        player.position = EXIT
+        player.rotation.y = -.45
+        player.velocity = Vector3.ZERO
+        player.get_node("Capsule").set_deferred("disabled",false)
+        player.get_node("Camera3D").make_current()
+        player.set_physics_process(true)
+        player.set_process_unhandled_input(true)
+        walk_controls._reset_center()
+        walk_controls.set_process_input(true)
+        walk_controls.visible = walk_controls.touch_mode
+        $Controls.visible = not walk_controls.touch_mode
+        _set_drive_ui(false)
+
+func _switch_camera() -> void:
+    if cockpit.current:
+        chase.make_current()
+    else:
+        cockpit.make_current()
+
+func _set_drive_ui(enabled: bool) -> void:
+    throttle_finger = -1
+    brake_finger = -1
+    steer_finger = -1
+    touch_steer = 0.0
+    for button in [view,steer_pad,brake_pad,throttle_pad]:
+        button.visible = enabled
+    action.text = "Park & Exit" if enabled else "Enter Cockpit"
+    action.visible = false
+    metrics.visible = enabled
+    if not enabled:
+        message.text = ""
+
+func _notification(what: int) -> void:
+    if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+        throttle_finger = -1
+        brake_finger = -1
+        steer_finger = -1
+        touch_steer = 0.0
+
+func _physics_process(delta: float) -> void:
+    if not driving:
+        near_craft = player.position.distance_to(craft.position)<2.65
+        action.visible = near_craft
+        message.text = "" if near_craft else "Approach the craft to board"
+        world.update_streaming(player.position.z)
+        return
+
+    var throttle := throttle_finger>=0 or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
+    var brake := brake_finger>=0 or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)
+    var steer := touch_steer+float(Input.is_physical_key_pressed(KEY_D))+float(Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A))-float(Input.is_physical_key_pressed(KEY_LEFT))
+    var speed_limit := 10.0 if craft.position.z<16 else TOP_SPEED
+    if brake:
+        speed = move_toward(speed,-7.0,(28.0 if speed>0.0 else 6.5)*delta)
+    elif throttle:
+        speed = move_toward(speed,speed_limit,11.0*delta)
+    else:
+        speed = move_toward(speed,0.0,4.3*delta)
+    if speed>speed_limit:
+        speed = move_toward(speed,speed_limit,18.0*delta)
+    if absf(speed)>.22:
+        craft.rotate_y(-clampf(steer,-1,1)*clampf(absf(speed)*.22,.16,1.48)*signf(speed)*delta)
+    var target_elevation: float = world.elevation(craft.position)
+    craft.position.y = move_toward(craft.position.y,.65+target_elevation,9.0*delta)
+    craft.velocity = -craft.basis.z*speed
+    if craft.move_and_slide():
+        speed *= -.17
+    world.update_streaming(craft.position.z)
+    skyline = skyline or target_elevation > 9.0
+    action.visible = _can_park()
+    if action.visible:
+        message.text = ""
+    elif craft.position.z<13:
+        message.text = "Drive out through the open bay"
+    elif craft.position.z<73 and craft.position.x<30:
+        message.text = "Follow the gold centerline to the viaduct"
+    elif craft.position.z>326 and craft.position.x<45:
+        message.text = "Turn left at the far cross street"
+    elif craft.position.x>45:
+        message.text = "Return on the parallel road. Turn toward the garage at the near cross street."
+    else:
+        message.text = ""
+
+func _process(delta: float) -> void:
+    if not driving:
+        return
+    var ms := delta*1000.0
+    frame_peak = maxf(frame_peak,ms)
+    if absf(craft.position.z-MAP.BOUNDARY)<20:
+        crossing_peak = maxf(crossing_peak,ms)
+    display_timer += delta
+    if display_timer >= .3:
+        display_timer = 0.0
+        var district := "FOUNDRY BLOCKS" if craft.position.z<MAP.BOUNDARY else "VIADUCT DISTRICT"
+        var crossing := " —" if world.crossings==0 else (" ready" if world.crossing_ready else " late")
+        metrics.text = "%s   ·   %d km/h   ·   %d FPS   ·   crossing %s   ·   peak %.0f ms"%[
+            district,roundi(absf(speed)*3.6),Engine.get_frames_per_second(),crossing,crossing_peak]

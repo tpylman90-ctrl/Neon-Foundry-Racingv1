@@ -5,6 +5,8 @@
 
 [ext_resource type="Script" path="res://scripts/garage/touch_controls.gd" id="3"]
 
+[ext_resource type="Script" path="res://scripts/world/drive_session.gd" id="4"]
+
 [sub_resource type="Environment" id="Environment"]
 background_mode = 1
 background_color = Color(0.15, 0.19, 0.23, 1)
@@ -17,6 +19,7 @@ radius = 0.32
 height = 1.72
 
 [node name="Walkthrough" type="Node3D"]
+script = ExtResource("4")
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment")

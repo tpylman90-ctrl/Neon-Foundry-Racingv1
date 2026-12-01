@@ -37,6 +37,9 @@ func _input(event: InputEvent) -> void:
         return
     if event is InputEventScreenTouch:
         if event.pressed and not event.canceled:
+            var session := get_parent()
+            if session.has_method("is_board_button_at") and session.is_board_button_at(event.position):
+                return
             if _low_view_button().has_point(event.position):
                 player.toggle_low_view()
                 queue_redraw()
