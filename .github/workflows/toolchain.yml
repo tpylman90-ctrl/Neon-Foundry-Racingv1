@@ -21,7 +21,7 @@ jobs:
       - name: Install Linux dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y vulkan-tools mesa-vulkan-drivers xvfb libxi6 libxrender1 libxxf86vm1 libxfixes3
+          sudo apt-get install -y vulkan-tools mesa-vulkan-drivers xvfb libxi6 libxrender1 libxxf86vm1 libxfixes3 xauth
       - name: Install pinned Blender and Godot
         shell: bash
         run: |
@@ -45,9 +45,19 @@ jobs:
           test -s "$smoke/cube.glb"
           cat > "$smoke/project.godot" <<'EOF'
           config_version=5
+          [application]
+          run/main_scene="res://smoke.tscn"
           [rendering]
           renderer/rendering_method="mobile"
           rendering_device/driver.linuxbsd="vulkan"
+          EOF
+          cat > "$smoke/smoke.tscn" <<'EOF'
+          [gd_scene load_steps=2 format=3]
+          [ext_resource type="PackedScene" path="res://cube.glb" id="1"]
+          [node name="Cube" instance=ExtResource("1")]
+          [node name="Camera3D" type="Camera3D" parent="."]
+          position = Vector3(0, 0, 4)
+          current = true
           EOF
           vulkaninfo --summary
           godot --headless --path "$smoke" --editor --import
