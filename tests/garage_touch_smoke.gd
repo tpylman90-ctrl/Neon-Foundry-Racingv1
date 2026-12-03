@@ -39,6 +39,21 @@ func run() -> void:
     await physics_frame
     ok = check(garage.walk_controls.touch_mode, "Touch controls enabled") and ok
     ok = check(is_equal_approx(garage.player.position.z, 5.1) and not garage.driving, "Player starts on foot") and ok
+    var visual := garage.craft.get_node_or_null("StarterCraftVisual") as Node3D
+    if not check(visual != null, "Yardbird visual is fitted to the playable craft"):
+        quit(1)
+        return
+    var imported := visual.find_children("*", "MeshInstance3D", true, false)
+    if not check(imported.size() == 1, "Yardbird uses a single imported mesh"):
+        quit(1)
+        return
+    var vehicle_mesh: Mesh = (imported[0] as MeshInstance3D).mesh
+    var bounds := vehicle_mesh.get_aabb()
+    var hull := garage.craft.get_child(0).shape as BoxShape3D
+    ok = check(hull.size.is_equal_approx(Vector3(1.36, .55, 2.60)), "Original collision dimensions preserved") and ok
+    ok = check(bounds.size.x <= 1.362 and bounds.size.z <= 2.61, "Visual matches the original footprint") and ok
+    ok = check(bounds.end.y < garage.cockpit.position.y and vehicle_mesh.get_surface_count() <= 10,
+        "Visual stays below the driver eye and within the material budget") and ok
     var apron: CollisionShape3D = garage.get_node("Garage/ShellCollision/Apron_1")
     var ground: MeshInstance3D = garage.get_node("PracticeWorld/Ground")
     var link: MeshInstance3D = garage.get_node("PracticeWorld/Apron link")

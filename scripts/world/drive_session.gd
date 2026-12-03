@@ -1,6 +1,7 @@
 extends Node3D
 
 const MAP := preload("res://scripts/world/practice_world.gd")
+const STARTER_VISUAL := preload("res://assets/craft/Yardbird_01.glb")
 const PARK := Vector3(0,.65,-.46)
 const EXIT := Vector3(-1.45,.89,1.20)
 const TOP_SPEED := 42.0
@@ -66,12 +67,10 @@ func _make_craft() -> void:
     hull.size = Vector3(1.36,.55,2.60)
     collision.shape = hull
     craft.add_child(collision)
-    _part("Keel",Vector3(0,0,0),Vector3(.92,.36,2.55),Color("#546572"))
-    _part("Nose armor",Vector3(0,.12,-.86),Vector3(.84,.22,.82),Color("#bc7f4b"))
-    _part("Canopy",Vector3(0,.34,.16),Vector3(.53,.32,.91),Color("#233e4c"))
-    for side in [-1,1]:
-        _part("Hover pod",Vector3(.53*side,-.04,.19),Vector3(.31,.29,1.93),Color("#71848b"))
-        _part("Pod light",Vector3(.53*side,-.10,.82),Vector3(.21,.06,.12),Color("#78d9d2"))
+    # The model is visual only: preserve the original collider, pivot and cameras.
+    var visual := STARTER_VISUAL.instantiate() as Node3D
+    visual.name = "StarterCraftVisual"
+    craft.add_child(visual)
     cockpit.position = Vector3(0,.62,.12)
     cockpit.fov = 78
     craft.add_child(cockpit)
@@ -79,19 +78,6 @@ func _make_craft() -> void:
     chase.rotation.x = -.27
     chase.fov = 75
     craft.add_child(chase)
-
-func _part(label: String, at: Vector3, size: Vector3, color: Color) -> void:
-    var instance := MeshInstance3D.new()
-    instance.name = label
-    var box := BoxMesh.new()
-    box.size = size
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = color
-    mat.roughness = .58
-    box.material = mat
-    instance.mesh = box
-    instance.position = at
-    craft.add_child(instance)
 
 func _make_display() -> void:
     display = CanvasLayer.new()
