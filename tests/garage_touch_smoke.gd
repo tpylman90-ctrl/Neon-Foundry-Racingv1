@@ -1,0 +1,64 @@
+extends SceneTree
+
+func _initialize() -> void:
+    run.call_deferred()
+
+func check(ok: bool, description: String) -> bool:
+    if not ok:
+        push_error("Garage regression: " + description)
+    return ok
+
+func tap(point: Vector2) -> void:
+    var event := InputEventScreenTouch.new()
+    event.index = 0
+    event.position = point
+    event.pressed = true
+    root.push_input(event, true)
+    var release := InputEventScreenTouch.new()
+    release.index = 0
+    release.position = point
+    root.push_input(release, true)
+
+func run() -> void:
+    root.size = Vector2i(1280, 720)
+    var ok := true
+    change_scene_to_file("res://scenes/menu/LaunchMenu.tscn")
+    await process_frame
+    await process_frame
+    var deadline := Time.get_ticks_msec() + 10000
+    while current_scene.enter_button.disabled and Time.get_ticks_msec() < deadline:
+        await process_frame
+    ok = check(not current_scene.enter_button.disabled, "Launch menu ready") and ok
+    current_scene.enter_button.pressed.emit()
+    while (current_scene == null or current_scene.name != "Walkthrough") and Time.get_ticks_msec() < deadline:
+        await process_frame
+    if not check(current_scene != null and current_scene.name == "Walkthrough", "Menu opens the garage"):
+        quit(1)
+        return
+    var garage := current_scene
+    await physics_frame
+    ok = check(garage.walk_controls.touch_mode, "Touch controls enabled") and ok
+    ok = check(is_equal_approx(garage.player.position.z, 5.1) and not garage.driving, "Player starts on foot") and ok
+    var apron: CollisionShape3D = garage.get_node("Garage/ShellCollision/Apron_1")
+    var ground: MeshInstance3D = garage.get_node("PracticeWorld/Ground")
+    var link: MeshInstance3D = garage.get_node("PracticeWorld/Apron link")
+    var seam := apron.global_position.z + (apron.shape as BoxShape3D).size.z * .5
+    ok = check(is_equal_approx(seam, ground.global_position.z - (ground.mesh as BoxMesh).size.z * .5), "Ground starts at the apron end") and ok
+    ok = check(is_equal_approx(seam, link.global_position.z - (link.mesh as BoxMesh).size.z * .5), "Road overlay does not cover the garage apron") and ok
+    garage.player.position = Vector3(-1.45, .89, 1.20)
+    await physics_frame
+    await process_frame
+    ok = check(garage.action.visible and garage.action.text == "Enter Cockpit", "Board button appears in range") and ok
+    tap(garage.action.get_global_rect().get_center())
+    await physics_frame
+    await process_frame
+    ok = check(garage.driving and garage.cockpit.current, "One touch boards and stays in the cockpit") and ok
+    tap(garage.view.get_global_rect().get_center())
+    ok = check(garage.chase.current, "Camera button switches to chase") and ok
+    tap(garage.action.get_global_rect().get_center())
+    await physics_frame
+    await process_frame
+    ok = check(not garage.driving and garage.player.get_node("Camera3D").current, "Park button returns to walking camera") and ok
+    if ok:
+        print("GARAGE_TOUCH_SMOKE: PASS")
+    quit(0 if ok else 1)

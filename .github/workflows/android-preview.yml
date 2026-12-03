@@ -1,0 +1,72 @@
+name: Android garage preview
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/android-preview.yml'
+      - 'assets/**'
+      - 'scenes/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'project.godot'
+      - 'export_presets.cfg'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: '4.7.2'
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install pinned Godot and Android export template
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/nfr-tools"
+          config="$HOME/.config/godot"
+          templates="$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable"
+          mkdir -p "$tools" "$config" "$templates"
+          source="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION-stable"
+          linux="Godot_v$GODOT_VERSION-stable_linux.x86_64"
+          curl -fLSs --retry 3 "$source/$linux.zip" -o "$tools/linux.zip"
+          curl -fLSs --retry 3 "$source/Godot_v$GODOT_VERSION-stable_export_templates.tpz" -o "$tools/templates.tpz"
+          unzip -q "$tools/linux.zip" -d "$tools"
+          unzip -jq "$tools/templates.tpz" templates/android_release.apk templates/version.txt -d "$templates"
+          printf '%s  %s\n' '8d106cbe6144c2dc7e881d61d2429c1a8a76e6b22ef48bd5e48dcf934953f71e' "$tools/$linux" | sha256sum --check
+          printf '%s  %s\n' '6d1bb2cfa126a1b1c87e064a35b3cbd181bef0ec784dec1efd1d64dffa8be6cb' "$templates/android_release.apk" | sha256sum --check
+          ln -s "$tools/$linux" "$tools/godot"
+          echo "$tools" >> "$GITHUB_PATH"
+          sdkmanager 'platform-tools' 'build-tools;35.0.0'
+          printf '[gd_resource type="EditorSettings" format=3]\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > "$config/editor_settings-4.7.tres"
+      - name: Test the garage entry, touch boarding, and apron seam
+        shell: bash
+        run: |
+          set -euo pipefail
+          godot --headless --editor --import
+          timeout 30 godot --headless --script res://tests/garage_touch_smoke.gd -- --touch-preview | tee garage-test.log
+          grep -Fx 'GARAGE_TOUCH_SMOKE: PASS' garage-test.log
+      - name: Export ARM64 side-by-side preview for signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          sed -i 's/package\/signed=true/package\/signed=false/;s/districtprototype"/districtprototype.garagefix"/;s/version\/code=1/version\/code=2/;s/version\/name="1.0"/version\/name="1.0.1-garagefix"/;s/Foundry District Drive"/Foundry District Drive Fix"/;s/,\*\.log"/,*.log,tests\/garage_touch_smoke.gd"/' export_presets.cfg
+          apk="$PWD/build/Foundry-District-Drive-Garage-Fix-unsigned.apk"
+          godot --headless --export-release Android "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$apk" > build/apk-info.txt
+          grep -F "package: name='com.neonfoundry.racing.districtprototype.garagefix'" build/apk-info.txt
+          grep -Fx "native-code: 'arm64-v8a'" build/apk-info.txt
+          git rev-parse HEAD > build/source-commit.txt
+          (cd build; sha256sum Foundry-District-Drive-Garage-Fix-unsigned.apk > apk-sha256.txt)
+          cp garage-test.log build/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Foundry-District-Drive-Android-${{ github.sha }}
+          path: build/
+          if-no-files-found: error
+          retention-days: 14
