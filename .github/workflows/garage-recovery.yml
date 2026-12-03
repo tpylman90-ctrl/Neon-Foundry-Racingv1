@@ -1,8 +1,30 @@
-name: Garage recovery
+name: Publish verified garage recovery
 on:
-  workflow_dispatch:
+  push:
+    branches: [build/garage-fix-recovery]
+    paths: ['recovery/**']
+permissions:
+  contents: write
 jobs:
-  readiness:
+  publish:
     runs-on: ubuntu-24.04
+    timeout-minutes: 8
     steps:
-      - run: echo 'Waiting for the verified garage source bundle'
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Verify the original bundle and fast-forward main
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=75408d546a2bbce5382d5589a1929407201c180c
+          fixed=a0af5d6cafa702e9bb57336e067f33539b3afd50
+          bundle="$RUNNER_TEMP/garage-fix.bundle"
+          cat recovery/part-0[0-4] > "$bundle"
+          printf '%s  %s\n' '92a95b59ca71bc69e117c21ccc48d03f9c27e93388d8f157258242947537a057' "$bundle" | sha256sum --check
+          git bundle verify "$bundle"
+          git fetch "$bundle" refs/heads/prototype/district-drive
+          test "$(git rev-parse FETCH_HEAD)" = "$fixed"
+          git merge-base --is-ancestor "$base" "$fixed"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$base"
+          git push origin "$fixed:refs/heads/main"
