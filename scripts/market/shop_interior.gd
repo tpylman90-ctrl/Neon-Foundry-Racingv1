@@ -1,4 +1,6 @@
 extends Node3D
+const BAKE := preload("res://scripts/market/shop_baked_light.gd")
+const BAY := preload("res://scripts/market/bay_showroom.gd")
 const DRESS := preload("res://scripts/market/shop_dressing.gd")
 const B := preload("res://scripts/world/city_batch.gd")
 const ART := preload("res://scripts/world/city_art.gd")
@@ -56,6 +58,7 @@ func build(id: String) -> void:
     var finish: String={"craft":"shop_cast","upgrade":"shop_metal","paint":"shop_smooth","decor":"shop_block"}[kind]
     B.build(self,detail,"Room architecture",false,finish)
     B.build(self,glow,"Architectural lighting",true)
+    BAKE.apply(self,kind)
 
 func _size(p: Vector3, s: Vector3, c: Color) -> void:
     B.add(detail,p,s,c)
@@ -76,16 +79,6 @@ func _frame(id: String,p: Vector3,a: float = 0.,scale_factor: float = 1.,blockin
     if blocking != Vector3.ZERO:
         B.solid(body,p+Vector3.UP*blocking.y*.5,blocking,Basis(Vector3.UP,a))
     return prop
-
-func _light(p: Vector3,c: Color,e: float,r: float) -> void:
-    var l := OmniLight3D.new()
-    l.position=p
-    l.light_color=c
-    l.light_energy=e
-    l.omni_range=r
-    l.omni_attenuation=1.24
-    l.shadow_enabled=false
-    add_child(l)
 
 func _text(value: String,p: Vector3,c: Color,meters: float,yaw: float = 0.) -> void:
     var t := Label3D.new()
@@ -138,9 +131,6 @@ func _shell(accent: Color) -> void:
     _shine(Vector3(0,2.79,7.60),Vector3(2.17,.065,.061),AQUA)
     _text("EXIT TO PARKING",Vector3(0,3.12,7.61),AQUA,.34,PI)
     _size(Vector3(0,.020,7.0),Vector3(2.54,.038,1.29),INK)
-    _light(Vector3(-3.8,3.85,3.8),Color("#fbe1c8"),1.20,9.3)
-    _light(Vector3(3.8,3.9,2.1),Color("#c0dcef"),1.10,8.9)
-    _light(Vector3(0.7,3.9,-5.1),accent.lightened(.34),1.53,9.8)
 
 func _counter(p: Vector3,accent: Color) -> void:
     _frame("counter",p,0.,1.,Vector3(3.10,1.08,.95))
@@ -150,8 +140,12 @@ func _counter(p: Vector3,accent: Color) -> void:
     _shine(p+Vector3(0,.043,1.59),Vector3(2.35,.014,.043),accent)
     var dept: String = {"craft":"SALES / HANDOVER","upgrade":"SERVICE / TUNING",
         "paint":"FINISH ORDERS","decor":"GARAGE ORDERS"}[kind]
-    _text(dept,p+Vector3(0,2.14,0),accent,.32)
-    _text("ACT TO BROWSE",p+Vector3(0,1.80,.015),CREAM,.19)
+    if kind!="decor":
+        _text(dept,p+Vector3(0,2.14,0),accent,.32)
+        _text("ACT TO BROWSE",p+Vector3(0,1.80,.015),CREAM,.19)
+    else:
+        _size(p+Vector3(0,.81,.515),Vector3(1.06,.27,.061),Color("#3c5650"))
+        _text("GARAGE ORDERS",p+Vector3(0,.83,.552),CREAM,.151)
 
 func _vehicle(at: Vector3,yaw: float,scale_factor: float,paint: Color = Color.TRANSPARENT) -> void:
     var concept := KITE.instantiate() as Node3D
@@ -183,7 +177,6 @@ func _talon(c: Color) -> void:
     _frame("plant",Vector3(-5.37,0,3.97))
     _frame("plant",Vector3(5.43,0,5.09))
     _frame("plant",Vector3(-5.60,0,-5.82))
-    _light(Vector3(-2.17,3.5,-1.4),Color("#eff7ff"),2.05,6.9)
 
 func _forge(c: Color) -> void:
     _size(Vector3(0,2.75,-7.70),Vector3(12.35,3.75,.105),Color("#30484d"))
@@ -205,7 +198,6 @@ func _forge(c: Color) -> void:
         _shine(Vector3(x,1.06,3.41),Vector3(.085,.03,.75),AMBER)
     _stop(Vector3(4.94,.56,3.41),Vector3(1.30,1.13,1.3))
     _text("DRIVE CUTAWAY",Vector3(4.96,1.43,3.76),AMBER,.24)
-    _light(Vector3(2.6,3.3,-1.9),Color("#8df1df"),1.67,6.6)
 
 func dark_metal() -> Color:
     return Color("#343844")
@@ -226,7 +218,6 @@ func _prism(c: Color) -> void:
         _size(Vector3(-1.73,3.91,z),Vector3(4.85,.20,.19),ALLOY)
         _shine(Vector3(-1.74,3.78,z),Vector3(4.53,.07,.13),Color("#fae7ee"))
     _text("OPEN FINISH CELL",Vector3(-1.71,.47,2.19),c,.31)
-    _light(Vector3(-1.78,3.25,.25),Color("#ffc4ea"),1.46,6.05)
 
 func _bay(c: Color) -> void:
     _size(Vector3(.3,2.65,-7.68),Vector3(11.94,3.96,.14),Color("#675343"))
@@ -234,20 +225,7 @@ func _bay(c: Color) -> void:
         _size(Vector3((i-13)*.402,2.49,-7.55),Vector3(.063,3.63,.065),Color("#a68063"))
     _text("BAY & BEAM",Vector3(0,3.54,-7.45),c,.84)
     _text("FURNITURE AND LIGHTING FOR THE FOUNDRY GARAGE",Vector3(0,2.91,-7.45),CREAM,.24)
-    _frame("shelf",Vector3(4.92,0,-4.93),-PI*.5,1.,Vector3(2.55,2.18,.77))
-    _frame("shelf",Vector3(4.94,0,-1.82),-PI*.5,1.,Vector3(2.55,2.18,.77))
-    _frame("shelf",Vector3(-5.70,0,1.78),PI*.5,.86,Vector3(2.29,1.96,.69))
-    _frame("bench",Vector3(2.18,0,1.96),-.26,1.04,Vector3(1.98,.96,.81))
-    _frame("plant",Vector3(4.92,0,3.16))
-    _frame("plant",Vector3(-4.67,0,4.96))
-    _size(Vector3(2.29,.023,2.13),Vector3(3.89,.038,3.21),Color("#9f795d"))
-    for x in [0.57,3.98]:
-        _shine(Vector3(x,.056,2.13),Vector3(.068,.021,3.01),AMBER)
-    _size(Vector3(3.40,1.76,-4.70),Vector3(.18,1.29,2.26),INK)
-    for j in 11:
-        _size(Vector3(3.29,1.76,-5.61+j*.18),Vector3(.058,1.08,.067),Color("#c48760"))
-    _text("COPPER TOOL WALL",Vector3(3.21,2.57,-4.71),c,.28,-PI*.5)
-    _light(Vector3(2.7,3.4,1.4),Color("#ffdbab"),1.62,7.0)
+    BAY.set_dressing(self,DESKS.decor)
 
 func camera_environment() -> Environment:
     var env := Environment.new()

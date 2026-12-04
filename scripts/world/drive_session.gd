@@ -62,9 +62,14 @@ var steer_start := 0.0
 var touch_steer := 0.0
 var speed := 0.0
 var display_timer := 0.0
+var garage_lights: Array[OmniLight3D]=[]
+var garage_lights_on := true
 
 
 func _ready() -> void:
+    for candidate in get_children():
+        if candidate is OmniLight3D:
+            garage_lights.append(candidate)
     world = MAP.new()
     world.name = "PracticeWorld"
     add_child(world)
@@ -419,6 +424,7 @@ func _enter_market(id: String) -> void:
     add_child(interior)
     interior.build(id)
     inside_shop=id
+    _sync_garage_lights()
     world.hide()
     shop_street.hide()
     $Garage.hide()
@@ -603,7 +609,17 @@ func _notification(what: int) -> void:
         steer_finger = -1
         touch_steer = 0.0
 
+func _sync_garage_lights() -> void:
+    var at: Vector3=craft.position if driving else player.position
+    var radius: float=25.0 if garage_lights_on else 22.0
+    var enabled: bool=inside_shop.is_empty() and Vector2(at.x,at.z).length_squared()<radius*radius
+    if garage_lights_on!=enabled:
+        garage_lights_on=enabled
+        for bulb in garage_lights:
+            bulb.visible=enabled
+
 func _physics_process(delta: float) -> void:
+    _sync_garage_lights()
     if shop_panel.showing():
         return
     if not driving:

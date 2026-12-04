@@ -38,7 +38,7 @@ func run() -> void:
         "craft":[Vector3(-.70,1.73,-3.25),Vector3(-4.68,1.19,-5.30)],
         "upgrade":[Vector3(4.02,1.72,.68),Vector3(5.66,1.14,-2.45)],
         "paint":[Vector3(2.64,1.75,3.48),Vector3(4.91,1.08,1.74)],
-        "decor":[Vector3(.66,1.77,4.6),Vector3(2.93,1.22,2.31)],
+        "decor":[Vector3(-1.11,1.78,3.97),Vector3(-5.54,1.44,1.20)],
     }
     for shot in [["craft","Talon_Showroom"],["upgrade","Forge_Lab"],["paint","Prism_Studio"],["decor","Bay_And_Beam"]]:
         var id: String=shot[0]
@@ -76,6 +76,17 @@ func run() -> void:
             return
         photos.fov=66.
         if id=="decor":
+            for pose in [
+                ["5_Fitted_Workbench",Vector3(2.54,1.78,.79),Vector3(6.03,1.39,-1.13)],
+                ["6_Lounge_Collection",Vector3(1.17,1.98,3.47),Vector3(5.24,1.10,4.41)],
+                ["7_Hardware_To_Orders",Vector3(-.99,1.89,2.15),Vector3(-4.21,1.34,-3.95)],
+                ["8_Plinths_And_Lights",Vector3(1.01,1.93,-2.52),Vector3(2.88,1.18,-6.15)],
+            ]:
+                photos.position=origin+pose[1]
+                photos.look_at(origin+pose[2])
+                if not await snap(out,"Bay_And_Beam_"+pose[0]):
+                    quit(9)
+                    return
             photos.position=origin+Vector3(.25,2.24,6.51)
             photos.look_at(origin+Vector3(-.28,1.60,-3.33))
             game.player.position=origin+game.interior.counter_point+Vector3.UP*.88
@@ -110,5 +121,5 @@ func run() -> void:
             quit(8)
             return
     DirAccess.remove_absolute(ProjectSettings.globalize_path(save))
-    print("INTERIOR_VIEWPORT: 19 engine frames")
+    print("INTERIOR_VIEWPORT: 23 engine frames")
     quit()

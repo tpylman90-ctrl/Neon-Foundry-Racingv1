@@ -15,8 +15,6 @@ const PATCHES := {
     "upgrade":preload("res://assets/interiors/signature/Flux_Bench_Dyno.glb"),
     "paint":preload("res://assets/interiors/signature/Prism_Mixing_Pump.glb"),
     "molds":preload("res://assets/interiors/signature/Prism_Painted_Door_Molds.glb"),
-    "lamp":preload("res://assets/interiors/signature/Bay_Opal_Task_Lamp.glb"),
-    "decor":preload("res://assets/interiors/signature/Bay_Material_Drawers.glb")
 }
 const EXT_COLORS := [Color("#b8d2ce"),Color("#b9b0dd"),Color("#c07b99"),Color("#eab6a5"),Color("#e8d7ad")]
 
@@ -116,22 +114,6 @@ static func interior(r: Node3D, id: String, accent: Color) -> void:
             for i in 11:
                 box(b,-1.78,3.55,-3.4+.40*i,4.04,.041,.12,STEEL)
             r._text("01  /  NEUTRAL WHITE",Vector3(-1.71,3.56,1.06),COOL,.18)
-        "decor":
-            prop(r,"lamp",Vector3(3.48,0,2.98),-.52,Vector3(.70,1.67,.68))
-            prop(r,"decor",Vector3(-5.57,0,-.72),PI*.5,Vector3(1.17,.99,.80))
-            r._text("MATERIAL DRAWERS",Vector3(-6.44,1.87,-.79),WHITE,.24,PI*.5)
-            box(b,6.37,2.48,2.51,.15,.52,2.40,BLACK)
-            r._text("01 / AFTER HOURS",Vector3(6.278,2.48,2.51),GOLD,.22,-PI*.5)
-            # Warm, stepped walnut baffles only over the display vignette.
-            for i in range(12):
-                box(b,.29+i*.34,3.90,1.66,.092,.30+float(i%3)*.13,4.07,OAK.darkened(.18))
-            for x: float in [1.04,3.10]:
-                box(b,x,3.48,1.69,.034,.92,.034,BLACK)
-                box(b,x,3.00,1.69,.54,.13,.34,OAK)
-                box(lit,x,2.92,1.69,.39,.050,.26,GOLD)
-            for i in range(5):
-                box(b,-6.53,1.37,-2.1+i*.45,.13,2.30,.38,EXT_COLORS[i].darkened(.34))
-            r._light(Vector3(3.54,1.73,2.84),Color("#ffd5a2"),.63,3.1)
     B.build(r,b,"District shop art and finish")
     B.build(r,lit,"Fitted task lighting",true)
 

@@ -74,6 +74,13 @@ func open_site(kind: String) -> bool:
         require(game._market_target()=="exit","Counter cannot be used from the door")
         var o: Vector3=game.interior.position
         var desk: Vector3=game.interior.counter_point
+        require(game.interior.find_children("*","Light3D",true,false).is_empty(),"Every shop uses the pre-baked light rig")
+        require(not game.garage_lights_on,"No garage fill lamps render during the shop visit")
+        require(game.mood.extras.find_children("*","OmniLight3D",true,false).is_empty(),"City fixture lamps use the baked road field")
+        if kind=="decor":
+            require(game.interior.features.get_node("Fitted merchandise samples").get_child_count()==4,"All four true product samples are present")
+            for point: Vector2 in [Vector2(0,3.75),Vector2(3.67,3.06),Vector2(3.67,.58),Vector2(3.67,-2.57),Vector2(-.5,-2.57),Vector2(-3.72,-2.57)]:
+                await walk_to(o+Vector3(point.x,.88,point.y))
         await walk_to(o+Vector3(desk.x,.88,4.32))
         await walk_to(o+Vector3(desk.x,.88,desk.z))
         require(game._market_target()=="counter:"+kind,"Counter reached through the actual room collision")

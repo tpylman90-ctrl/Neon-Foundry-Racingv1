@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode specular_schlick_ggx;
+#include "res://assets/interiors/lighting/shop_bake.gdshaderinc"
 uniform sampler2D scan_wall : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D scan_pavers : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D scan_gravel : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -51,6 +52,10 @@ void fragment() {
     vec3 world_bump = top ? vec3(nt.x,0.0,-nt.y) :
         (xface ? vec3(0.0,nt.y,-nt.x) : vec3(nt.x,nt.y,0.0));
     NORMAL = normalize(mat3(VIEW_MATRIX) * normalize(n + world_bump));
+    if (interior) {
+        EMISSION = ALBEDO*baked_shop(world_pos,normalize(n+world_bump));
+        ALBEDO = vec3(0.0);
+    }
     if (dusk_mix > .5 && !interior) {
         vec2 p = vec2((world_pos.x + 50.0)/100.0, (world_pos.z - 12.0)/406.0);
         float inside = step(0.0,p.x)*step(p.x,1.0)*step(0.0,p.y)*step(p.y,1.0);

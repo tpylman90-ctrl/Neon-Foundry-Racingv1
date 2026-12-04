@@ -16,7 +16,11 @@ func update_placements(profile) -> void:
         if not id.is_empty():
             _place(id)
 
-func _place(id: String) -> void:
+func display_sample(id: String, at: Vector3) -> void:
+    var display := _place(id,false)
+    display.position=at
+
+func _place(id: String, physical: bool = true) -> Node3D:
     var n := Node3D.new()
     n.name=id
     add_child(n)
@@ -63,8 +67,10 @@ func _place(id: String) -> void:
             for a in [-1.,1.]:
                 ART.bar(solids,Vector3(.0,.93,a*.18),Vector3(0,1.30,a*.081),.11,EDGE)
             B.add(lights,Vector3(0,1.33,0),Vector3(.238,.08,.28),CYAN)
-            var body := StaticBody3D.new()
-            n.add_child(body)
-            B.solid(body,Vector3(0,.44,0),Vector3(.71,.89,.61))
+            if physical:
+                var body := StaticBody3D.new()
+                n.add_child(body)
+                B.solid(body,Vector3(0,.44,0),Vector3(.71,.89,.61))
     B.build(n,solids,"Garage furniture")
     B.build(n,lights,"Accent lighting",true)
+    return n

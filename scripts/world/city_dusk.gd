@@ -1,4 +1,6 @@
 extends Node3D
+const LAMP_BAKE := preload("res://assets/city/dusk/fixture_bake.gdshader")
+const BAKED_FIELD := preload("res://assets/city/dusk/dusk_road_field.png")
 const KIT := preload("res://assets/city/dusk/Foundry_Dusk_Street_Kit.glb")
 const SPILL := preload("res://assets/city/dusk/ion_spill.gdshader")
 const GROUND_OFFSET := .061
@@ -22,9 +24,7 @@ func configure(craft: Node3D) -> void:
     _box(Vector3(22.3,1.60,136),Vector3(2.1,2.80,2.12))
     _box(Vector3(22.3,1.60,144.1),Vector3(2.1,2.80,2.12))
     _box(Vector3(-25.83,1.85,316),Vector3(3.2,2.50,26.1))
-    _fixture(Vector3(.2,9.4,106.3),Color("#ffc690"),2.7,21.,.70)
-    _fixture(Vector3(17.1,5.1,139.2),Color("#ffd3aa"),3.2,20.,.70)
-    _fixture(Vector3(-15.0,4.9,314.0),Color("#82e8f1"),3.0,23.,.75)
+    _baked_fixture_materials()
     for v in craft.find_children("*","MeshInstance3D",true,false):
         if v is MeshInstance3D:
             v.layers = VEHICLE_LAYER
@@ -71,15 +71,28 @@ func _box(p: Vector3, size: Vector3) -> void:
     node.position = p
     collision.add_child(node)
 
-func _fixture(p: Vector3, color: Color, watts: float, range_m: float, attenuation: float) -> void:
-    var lamp := OmniLight3D.new()
-    lamp.position = p
-    lamp.light_color = color
-    lamp.light_energy = watts
-    lamp.omni_range = range_m
-    lamp.omni_attenuation = attenuation
-    lamp.shadow_enabled = false
-    extras.add_child(lamp)
+func _baked_fixture_materials() -> void:
+    var translated := {}
+    for node in extras.find_children("*","MeshInstance3D",true,false):
+        var item := node as MeshInstance3D
+        if not item.mesh:
+            continue
+        for slot in item.mesh.get_surface_count():
+            var src := item.get_active_material(slot) as StandardMaterial3D
+            if src==null or src.albedo_texture!=null:
+                continue
+            if not translated.has(src):
+                var sm := ShaderMaterial.new()
+                sm.shader=LAMP_BAKE
+                sm.set_shader_parameter("road_field",BAKED_FIELD)
+                sm.set_shader_parameter("dye",src.albedo_color)
+                sm.set_shader_parameter("rough_value",src.roughness)
+                sm.set_shader_parameter("metal_fraction",src.metallic)
+                if src.emission_enabled:
+                    sm.set_shader_parameter("lamp_tint",src.emission)
+                    sm.set_shader_parameter("lamp_strength",src.emission_energy_multiplier)
+                translated[src]=sm
+            item.set_surface_override_material(slot,translated[src])
 
 func set_active(on: bool) -> void:
     active = on
