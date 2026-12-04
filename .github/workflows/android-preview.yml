@@ -1,7 +1,7 @@
-name: Android garage preview
+name: Android open-road preview
 on:
   push:
-    branches: [main, preview/yardbird-01, preview/open-road-city]
+    branches: [main, 'preview/**']
     paths:
       - '.github/workflows/android-preview.yml'
       - 'assets/**'
