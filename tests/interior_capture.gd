@@ -6,8 +6,8 @@ const ROOM := preload("res://scripts/market/shop_interior.gd")
 func _initialize() -> void:
     run.call_deferred()
 
-func snap(dir: String,file: String) -> bool:
-    for i in 11:
+func snap(dir: String,file: String, frames: int = 11) -> bool:
+    for i in frames:
         await RenderingServer.frame_post_draw
     var im := root.get_texture().get_image()
     return not im.is_empty() and im.get_width()>=850 and im.save_jpg(dir.path_join(file+".jpg"),.91)==OK
@@ -55,8 +55,18 @@ func run() -> void:
         if not await snap(out,shot[1]+"_1_Exterior"):
             quit(3)
             return
-        game._enter_market(id)
-        if game.inside_shop!=id:
+        if id=="decor":
+            game._begin_shop_entry(id)
+            if not await snap(out,"Bay_And_Beam_Automatic_Load",1):
+                quit(11)
+                return
+            for i in 150:
+                if game.inside_shop==id and not game.shop_transition.visible:
+                    break
+                await process_frame
+        else:
+            game._enter_market(id)
+        if game.inside_shop!=id or game.shop_transition.visible:
             quit(4)
             return
         game.display.hide()
@@ -138,5 +148,5 @@ func run() -> void:
         quit(10)
         return
     DirAccess.remove_absolute(ProjectSettings.globalize_path(save))
-    print("INTERIOR_VIEWPORT: 24 engine frames")
+    print("INTERIOR_VIEWPORT: 25 engine frames")
     quit()

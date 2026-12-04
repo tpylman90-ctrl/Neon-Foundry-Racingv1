@@ -6,6 +6,7 @@ const PROFILE := preload("res://scripts/market/progress.gd")
 const CONTRACT := preload("res://scripts/market/courier.gd")
 const SHOP := preload("res://scripts/market/shop_panel.gd")
 const SHOP_WORLD := preload("res://scripts/market/street_shops.gd")
+const SHOP_TRANSITION := preload("res://scripts/market/shop_transition.gd")
 const INTERIOR := preload("res://scripts/market/shop_interior.gd")
 const DECOR := preload("res://scripts/market/garage_decor.gd")
 const KITE := preload("res://assets/craft/Kite_S2.glb")
@@ -64,6 +65,9 @@ var speed := 0.0
 var display_timer := 0.0
 var garage_lights: Array[OmniLight3D]=[]
 var garage_lights_on := true
+var shop_transition: CanvasLayer
+var entering_shop := ""
+var last_door_sample := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -77,6 +81,8 @@ func _ready() -> void:
     profile = PROFILE.new() if test_path.is_empty() else PROFILE.new(test_path)
     _make_craft()
     _make_display()
+    shop_transition=SHOP_TRANSITION.new()
+    add_child(shop_transition)
     shop_street=SHOP_WORLD.new()
     shop_street.name="CityMarketDestinations"
     add_child(shop_street)
@@ -265,6 +271,9 @@ func is_board_button_at(point: Vector2) -> bool:
         is_instance_valid(market_button) and market_button.visible and market_button.get_global_rect().has_point(point))
 
 func _input(event: InputEvent) -> void:
+    if not entering_shop.is_empty():
+        get_viewport().set_input_as_handled()
+        return
     if is_instance_valid(shop_panel) and shop_panel.showing():
         if shop_panel.touch_event(event):
             get_viewport().set_input_as_handled()
@@ -329,6 +338,8 @@ func _input(event: InputEvent) -> void:
     get_viewport().set_input_as_handled()
 
 func _market_target() -> String:
+    if not entering_shop.is_empty():
+        return ""
     if not inside_shop.is_empty() and interior:
         var feet := player.position-interior.position
         var point := Vector2(feet.x,feet.z)
@@ -341,9 +352,6 @@ func _market_target() -> String:
         return ""
     if not driving:
         if not parked_shop.is_empty():
-            var d := SHOP_WORLD.front_door(parked_shop)
-            if Vector2(player.position.x,player.position.z).distance_to(d)<1.58:
-                return "door:"+parked_shop
             return ""
         return "garage" if player.position.z>-6.7 and player.position.z<7.1 and absf(player.position.x)<5.15 else ""
     if courier.running or absf(speed)>2.6:
@@ -365,9 +373,6 @@ func _market_action() -> void:
         return
     if target.begins_with("park:"):
         _park_at_market(target.get_slice(":",1))
-        return
-    if target.begins_with("door:"):
-        _enter_market(target.get_slice(":",1))
         return
     if target=="exit":
         _exit_market()
@@ -397,12 +402,13 @@ func _park_at_market(id: String) -> void:
     craft.velocity=Vector3.ZERO
     parked_shop=id
     _put_player_on_foot(Vector3(bay.x+side*1.32,.91,bay.y-.36),-side*PI*.5)
-    notice="Parked. Walk to the lit door."
+    notice="Parked. Walk through the lit doorway."
     notice_time=4.0
 
 func _put_player_on_foot(at: Vector3,yaw: float) -> void:
     driving=false
     player.position=at
+    last_door_sample=at
     player.rotation.y=yaw
     player.velocity=Vector3.ZERO
     var eye := player.get_node("Camera3D") as Camera3D
@@ -416,6 +422,34 @@ func _put_player_on_foot(at: Vector3,yaw: float) -> void:
     walk_controls.visible=walk_controls.touch_mode
     $Controls.visible=not walk_controls.touch_mode
     _set_drive_ui(false)
+
+func _begin_shop_entry(id: String) -> void:
+    if driving or parked_shop!=id or not inside_shop.is_empty() or not entering_shop.is_empty():
+        return
+    entering_shop=id
+    var place: Dictionary=CATALOG.PLACES[id]
+    player.velocity=Vector3.ZERO
+    player.set_physics_process(false)
+    player.set_process_unhandled_input(false)
+    walk_controls._reset_center()
+    walk_controls.set_process_input(false)
+    walk_controls.hide()
+    $Controls.hide()
+    display.hide()
+    shop_transition.open(place.name,place.color)
+    # Let the loading veil paint before synchronous room construction.
+    await get_tree().process_frame
+    await get_tree().process_frame
+    await get_tree().create_timer(.33).timeout
+    _enter_market(id)
+    walk_controls.set_process_input(false)
+    # Give the new room a frame behind the veil so we don't flash the old exterior.
+    await get_tree().process_frame
+    shop_transition.hide()
+    entering_shop=""
+    walk_controls.set_process_input(true)
+    display.show()
+    _refresh_market_hud()
 
 func _enter_market(id: String) -> void:
     if driving or parked_shop!=id or not inside_shop.is_empty():
@@ -503,8 +537,6 @@ func _refresh_market_hud() -> void:
         market_button.text="Start courier • 650 CR"
     elif target.begins_with("park:"):
         market_button.text="Park & exit craft"
-    elif target.begins_with("door:"):
-        market_button.text="Enter "+CATALOG.PLACES[parked_shop].name
     elif target.begins_with("counter:"):
         market_button.text="Browse at counter"
     elif target=="exit":
@@ -620,7 +652,7 @@ func _sync_garage_lights() -> void:
 
 func _physics_process(delta: float) -> void:
     _sync_garage_lights()
-    if shop_panel.showing():
+    if not entering_shop.is_empty() or shop_panel.showing():
         return
     if not driving:
         near_craft = inside_shop.is_empty() and player.position.distance_to(craft.position)<2.65
@@ -628,7 +660,13 @@ func _physics_process(delta: float) -> void:
         if not inside_shop.is_empty():
             message.text="Walk to the lit counter to shop"
             return
-        message.text = "" if near_craft else ("Walk to the lit door, or return to your craft" if not parked_shop.is_empty() else "Approach the craft to board")
+        var at: Vector3=player.position
+        var previous:=last_door_sample
+        last_door_sample=at
+        if not parked_shop.is_empty() and SHOP_WORLD.crossed_door(parked_shop,previous,at):
+            _begin_shop_entry(parked_shop)
+            return
+        message.text = "" if near_craft else ("Walk through the lit doorway to enter" if not parked_shop.is_empty() else "Approach the craft to board")
         world.update_streaming(player.position,Vector3.ZERO)
         return
 
@@ -667,7 +705,7 @@ func _physics_process(delta: float) -> void:
         message.text = ""
 
 func _process(delta: float) -> void:
-    if shop_panel.showing():
+    if not entering_shop.is_empty() or shop_panel.showing():
         return
     notice_time=maxf(0.,notice_time-delta)
     _refresh_market_hud()

@@ -49,6 +49,38 @@ func walk_to(where: Vector3) -> void:
     await process_frame
     require(target.distance_to(Vector2(game.player.position.x,game.player.position.z))<.85,"Walkable aisle reached %s from %s"%[where,game.player.position])
 
+func cross_on_touch(id: String, door: Vector2, side: float) -> bool:
+    var target:=Vector2(door.x+side*.80,door.y)
+    var angle:=target-Vector2(game.player.position.x,game.player.position.z)
+    game.player.rotation.y=atan2(-angle.x,-angle.y)
+    var stick:=Vector2(126,root.get_visible_rect().size.y-126)
+    var finger:=InputEventScreenTouch.new()
+    finger.index=0
+    finger.position=stick
+    finger.pressed=true
+    root.push_input(finger,true)
+    var drag:=InputEventScreenDrag.new()
+    drag.index=0
+    drag.position=stick+Vector2(0,-65)
+    drag.relative=Vector2(0,-65)
+    root.push_input(drag,true)
+    require(game.walk_controls.movement.y<-.5,"Joystick delivers forward movement")
+    var saw_overlay:=false
+    for i in range(110):
+        await physics_frame
+        if game.shop_transition.visible:
+            saw_overlay=true
+        if game.inside_shop==id and not game.shop_transition.visible:
+            break
+    var release:=InputEventScreenTouch.new()
+    release.index=0
+    release.position=drag.position
+    release.pressed=false
+    root.push_input(release,true)
+    require(saw_overlay,"Door paints a named loading card")
+    require(game.walk_controls.move_finger==-1 and game.walk_controls.movement.is_zero_approx(),"Walking input is reset through the load")
+    return game.inside_shop==id and not game.shop_transition.visible
+
 func open_site(kind: String) -> bool:
     var p: Vector2=DATA.PLACES[kind].position
     await stop_at(p)
@@ -75,11 +107,12 @@ func open_site(kind: String) -> bool:
         await process_frame
         require(not game.driving and game.parked_shop==kind and game.inside_shop.is_empty(),"Parking spawns the player outside, not in the shop")
         var door := STREETS.front_door(kind)
-        await walk_to(Vector3(door.x,.9,door.y))
-        require(game.market_button.visible and game._market_target()=="door:"+kind,"The marked door is reachable on foot")
-        tap(game.market_button.get_global_rect().get_center())
-        await physics_frame
-        await process_frame
+        var plane:=door.x-side*STREETS.DOOR_INSET
+        require(not STREETS.crossed_door(kind,Vector3(plane-side*.28,.9,door.y+1.25),Vector3(plane+side*.22,.9,door.y+1.25)),"Walking beside the doorway cannot load")
+        require(not STREETS.crossed_door(kind,Vector3(plane+side*.19,.9,door.y),Vector3(plane-side*.20,.9,door.y)),"The outward crossing cannot reload the room")
+        await walk_to(Vector3(door.x-side*.97,.9,door.y))
+        require(not game.market_button.visible and not game.shop_transition.visible and game.inside_shop.is_empty(),"Waiting near the door does not load or reveal the old button")
+        require(await cross_on_touch(kind,door,side),"Touch-stick crossing enters the showroom without tapping")
         require(is_instance_valid(game.interior) and game.inside_shop==kind and not game.shop_panel.showing(),"Door opens a free-walk interior")
         if not is_instance_valid(game.interior):
             return false
@@ -119,6 +152,9 @@ func close() -> void:
         tap(game.market_button.get_global_rect().get_center())
         await physics_frame
         await process_frame
+        for i in 36:
+            await physics_frame
+        require(game.entering_shop.is_empty() and not game.shop_transition.visible,"Returning to the street never triggers the door again")
         require(game.inside_shop.is_empty() and not game.driving and game.craft.position.is_equal_approx(parked),"Door returns next to the same parked craft")
         var bay := STREETS.parking_bay(spot)
         var side: float=STREETS.SIDES[spot]
@@ -222,5 +258,5 @@ func run() -> void:
     require(not invalid.ok and reloaded.balance==460,"Invalid purchase cannot alter wallet")
     DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path))
     if not failed:
-        print("MARKET_SMOKE: PASS | four signed approaches, interiors, purchases, and save/reload")
+        print("MARKET_SMOKE: PASS | four automatic touch-stick entries, safe exits, purchases, and save/reload")
     quit(1 if failed else 0)

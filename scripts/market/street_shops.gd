@@ -12,6 +12,8 @@ const WINDOW_SAMPLES := {
     "decor":preload("res://assets/interiors/signature/Bay_Opal_Task_Lamp.glb")
 }
 const SIDES := {"craft":1.,"upgrade":-1.,"paint":-1.,"decor":1.}
+const DOOR_INSET := .17
+const DOOR_HALF_WIDTH := .78
 const DARK := Color("#253640")
 const STEEL := Color("#657d89")
 const STONE := Color("#8c8780")
@@ -37,6 +39,17 @@ static func valid_approach(id: String) -> bool:
 static func front_door(id: String) -> Vector2:
     var p: Vector2 = DATA.PLACES[id].position
     return p+Vector2(SIDES[id]*16.02,1.6)
+
+static func crossed_door(id: String, previous: Vector3, current: Vector3) -> bool:
+    var door := front_door(id)
+    var side: float=SIDES[id]
+    var plane := door.x-side*DOOR_INSET
+    var a := (previous.x-plane)*side
+    var b := (current.x-plane)*side
+    if a>=0. or b<0. or previous.distance_squared_to(current)>1.0:
+        return false
+    var at := previous.lerp(current,-a/(b-a))
+    return absf(at.z-door.y)<=DOOR_HALF_WIDTH and at.y>.42 and at.y<1.65
 
 static func footprint(id: String) -> Rect2:
     var p: Vector2 = DATA.PLACES[id].position
@@ -148,9 +161,17 @@ func _pull_off(id: String, accent: Color) -> void:
     B.add(b,Vector3(entrance.x,2.46,entrance.y),Vector3(.27,.25,2.05),Color("#2b3d4b"))
     B.add(lamps,Vector3(entrance.x-sign*.16,2.48,entrance.y),Vector3(.059,.089,1.76),Color("#fbe2af"))
     B.add(b,Vector3(entrance.x-.27*sign,.032,entrance.y),Vector3(.88,.062,1.85),Color("#647684"))
+    var trigger_x := entrance.x-sign*DOOR_INSET
+    B.add(lamps,Vector3(trigger_x,.073,entrance.y),Vector3(.075,.017,1.62),accent)
+    for off: float in [-.54,0.,.54]:
+        for diag: float in [-1.,1.]:
+            var point:=Vector3(trigger_x-sign*.28,.072,entrance.y+off+diag*.092)
+            B.add(lamps,point,Vector3(.26,.015,.037),accent,Basis(Vector3.UP,sign*diag*.66))
+    for off: float in [-1.10,1.10]:
+        B.add(b,Vector3(entrance.x+.19*sign,1.37,entrance.y+off),Vector3(.38,2.73,.29),DARK)
     B.build(self,b,"Parking pad and entry",false,"cast")
     B.build(self,lamps,"Bay and door markers",true)
-    _letters(self,"ENTER",Vector3(entrance.x-sign*.19,2.85,entrance.y),accent,-sign*PI*.5,.64)
+    _letters(self,"WALK IN",Vector3(entrance.x-sign*.19,2.85,entrance.y),accent,-sign*PI*.5,.64)
 
 func _showroom(parent: Node3D,b: Array,l: Array,c: Color) -> void:
     var raise_roof := Basis(Vector3.BACK,.104)
