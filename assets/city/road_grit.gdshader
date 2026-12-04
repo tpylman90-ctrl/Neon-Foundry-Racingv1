@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode specular_schlick_ggx;
 uniform sampler2D surface_pack : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 base_tint : source_color = vec4(1.0);
+uniform sampler2D dusk_road_field : filter_linear_mipmap, repeat_disable;
+uniform float dusk_mix : hint_range(0.0,1.0) = 0.0;
 varying vec3 world_pos;
 varying vec3 model_normal;
 
@@ -25,4 +27,16 @@ void fragment() {
     ALBEDO = COLOR.rgb * base_tint.rgb * var_sat * fiber * mix(0.72, 1.0, side) * wear;
     METALLIC = 0.04;
     ROUGHNESS = clamp(0.91 - patch * 0.24 + (grit.a - 0.5) * 0.19, 0.57, 0.98);
+    if (dusk_mix > 0.5) {
+        vec2 baked_uv = vec2((uv.x + 50.0) / 100.0, (uv.y - 12.0) / 406.0);
+        vec4 field = texture(dusk_road_field,baked_uv);
+        float inside = step(0.0,baked_uv.x)*step(baked_uv.x,1.0)*step(0.0,baked_uv.y)*step(baked_uv.y,1.0);
+        field *= inside * side;
+        float patch_edge = smoothstep(.53,.61,broad.r);
+        float repaired = mix(.79,1.08,patch_edge);
+        ALBEDO *= repaired * (1.0 - field.b * .54);
+        ROUGHNESS = mix(ROUGHNESS,.49,field.a);
+        vec3 lamp = field.r*vec3(.72,.30,.095) + field.g*vec3(.062,.32,.43);
+        EMISSION = lamp * (.21 + .075*patch_edge + field.a*.055);
+    }
 }

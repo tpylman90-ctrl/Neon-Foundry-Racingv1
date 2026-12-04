@@ -27,6 +27,7 @@ var last_attach_ms := 0.0
 var peak_attach_ms := 0.0
 var static_body: StaticBody3D
 var ground_body: StaticBody3D
+var apron_shader: ShaderMaterial
 
 func _ready() -> void:
     static_body = StaticBody3D.new()
@@ -43,6 +44,11 @@ func _ready() -> void:
     if current in block_data and not resident.has(current):
         _enable(current)
 
+func set_dusk(on: bool) -> void:
+    BATCH.set_dusk(on)
+    if apron_shader != null:
+        apron_shader.set_shader_parameter("dusk_mix",float(on))
+
 func _bare_mesh(title: String, center: Vector3, dimensions: Vector3, color: Color, shader: Shader = null) -> void:
     var m := MeshInstance3D.new()
     m.name = title
@@ -53,6 +59,8 @@ func _bare_mesh(title: String, center: Vector3, dimensions: Vector3, color: Colo
         material.shader = shader
         if shader == ROAD_SHADER:
             material.set_shader_parameter("surface_pack",BATCH.SURFACE)
+            material.set_shader_parameter("dusk_road_field",BATCH.DUSK_FIELD)
+            apron_shader = material
             material.set_shader_parameter("base_tint",color)
         b.material = material
     else:

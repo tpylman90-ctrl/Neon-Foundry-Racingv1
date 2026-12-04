@@ -70,6 +70,13 @@ func run() -> void:
     ok = check(garage.driving and garage.cockpit.current, "One touch boards and stays in the cockpit") and ok
     tap(garage.view.get_global_rect().get_center())
     ok = check(garage.chase.current, "Camera button switches to chase") and ok
+    var before: Vector3 = garage.craft.position
+    ok = check(garage.dusk_on and garage.mood.extras.visible,"Dusk art is on by default") and ok
+    tap(garage.look_button.get_global_rect().get_center())
+    ok = check(not garage.dusk_on and not garage.mood.extras.visible,"Touch switches exactly once to Original look") and ok
+    ok = check(garage.chase.current and garage.craft.position.is_equal_approx(before),"Look toggle does not move the craft or camera") and ok
+    tap(garage.look_button.get_global_rect().get_center())
+    ok = check(garage.dusk_on and garage.mood.extras.visible and garage.mood.probe.visible,"Touch restores the Dusk look and reflection") and ok
     var throttle := InputEventScreenTouch.new()
     throttle.index = 2
     throttle.pressed = true

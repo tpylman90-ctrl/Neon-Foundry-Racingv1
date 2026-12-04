@@ -1,6 +1,7 @@
 extends Node3D
 
 const MAP := preload("res://scripts/world/practice_world.gd")
+const DUSK := preload("res://scripts/world/city_dusk.gd")
 const MINIMAP := preload("res://scripts/world/city_minimap.gd")
 const STARTER_VISUAL := preload("res://assets/craft/Yardbird_01.glb")
 const PARK := Vector3(0,.65,-.46)
@@ -22,6 +23,14 @@ var throttle_pad: Button
 var brake_pad: Button
 var steer_pad: Button
 var return_button: Button
+var look_button: Button
+var mood: Node3D
+var dusk_on := true
+var neutral_env: Environment
+var dusk_env: Environment
+var timing: Array[float] = []
+var sample_cursor := 0
+var warm_frames := 0
 var minimap: Control
 var driving := false
 var near_craft := false
@@ -53,12 +62,46 @@ func _ready() -> void:
     env.fog_light_color = Color("#a6a8bd")
     env.fog_density = .00115
     env.ambient_light_color = Color("#cbd4e2")
-    $Environment.environment = env
+    neutral_env = env
     env.ambient_light_energy = .87
-    $Sun.rotation_degrees = Vector3(-26,-62,0)
-    $Sun.light_color = Color("#ffe2c0")
-    $Sun.light_energy = 1.10
-    $Sun.directional_shadow_max_distance = 77.0
+    dusk_env = neutral_env.duplicate()
+    var sunset := ProceduralSkyMaterial.new()
+    sunset.sky_top_color = Color("#243450")
+    sunset.sky_horizon_color = Color("#9f777f")
+    sunset.sky_curve = .21
+    sunset.ground_horizon_color = Color("#53677f")
+    sunset.ground_bottom_color = Color("#38464f")
+    var sky_evening := Sky.new()
+    sky_evening.sky_material = sunset
+    dusk_env.sky = sky_evening
+    dusk_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    dusk_env.ambient_light_color = Color("#a2b9dd")
+    dusk_env.ambient_light_energy = .66
+    dusk_env.fog_light_color = Color("#75839d")
+    dusk_env.fog_density = .0019
+    mood = DUSK.new()
+    mood.name = "DuskLook"
+    add_child(mood)
+    mood.configure(craft)
+    _set_look(true)
+
+func _set_look(on: bool) -> void:
+    dusk_on = on
+    $Environment.environment = dusk_env if on else neutral_env
+    $Sun.rotation_degrees = Vector3(-13,-51,0) if on else Vector3(-26,-62,0)
+    $Sun.light_color = Color("#ffc795") if on else Color("#ffe2c0")
+    $Sun.light_energy = .77 if on else 1.10
+    $Sun.directional_shadow_max_distance = 68.0 if on else 77.0
+    world.set_dusk(on)
+    mood.set_active(on)
+    mood.set_craft_at(craft.position,craft.rotation.y,world.elevation(craft.position))
+    look_button.text = "Look: Dusk" if on else "Look: Original"
+    timing.clear()
+    sample_cursor = 0
+    warm_frames = 24
+
+func _toggle_look() -> void:
+    _set_look(not dusk_on)
 
 func _make_craft() -> void:
     craft.name = "StarterCraft"
@@ -101,6 +144,8 @@ func _make_display() -> void:
     view.pressed.connect(_switch_camera)
     return_button = _button("Return to Garage",Vector2(2,212),Vector2(218,42))
     return_button.pressed.connect(_return_to_garage)
+    look_button = _button("Look: Dusk",Vector2(0,84),Vector2(172,42))
+    look_button.pressed.connect(_toggle_look)
     minimap = MINIMAP.new()
     minimap.anchor_left = 1
     minimap.anchor_right = 1
@@ -120,6 +165,7 @@ func _make_display() -> void:
         action.mouse_filter = Control.MOUSE_FILTER_IGNORE
         view.mouse_filter = Control.MOUSE_FILTER_IGNORE
         return_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        look_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
     for pad in [steer_pad,brake_pad,throttle_pad]:
         pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _set_drive_ui(false)
@@ -151,6 +197,8 @@ func _input(event: InputEvent) -> void:
             _interact()
         if event.physical_keycode == KEY_C and driving:
             _switch_camera()
+        if event.physical_keycode == KEY_G and driving:
+            _toggle_look()
         if event.physical_keycode == KEY_R and driving:
             _return_to_garage()
     if not walk_controls.touch_mode or not (event is InputEventScreenTouch or event is InputEventScreenDrag):
@@ -163,6 +211,8 @@ func _input(event: InputEvent) -> void:
                 _switch_camera()
             elif driving and return_button.visible and return_button.get_global_rect().has_point(event.position):
                 _return_to_garage()
+            elif driving and look_button.visible and look_button.get_global_rect().has_point(event.position):
+                _toggle_look()
             elif driving and throttle_finger == -1 and throttle_pad.get_global_rect().has_point(event.position):
                 throttle_finger = event.index
             elif driving and brake_finger == -1 and brake_pad.get_global_rect().has_point(event.position):
@@ -241,6 +291,7 @@ func _set_drive_ui(enabled: bool) -> void:
     metrics.visible = enabled
     minimap.visible = enabled
     return_button.visible = enabled
+    look_button.visible = enabled
     if not enabled:
         message.text = ""
 
@@ -304,9 +355,23 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
     if not driving:
         return
+    mood.set_craft_at(craft.position,craft.rotation.y,world.elevation(craft.position))
+    if warm_frames > 0:
+        warm_frames -= 1
+    else:
+        if timing.size()<240:
+            timing.append(delta*1000.)
+        else:
+            timing[sample_cursor] = delta*1000.
+            sample_cursor = (sample_cursor+1)%240
     display_timer += delta
     if display_timer >= .18:
         display_timer = 0.0
         minimap.set_vehicle(craft.position,-craft.basis.z)
-        metrics.text = "%s   ·   %d km/h   ·   %d FPS"%[
-            world.district(craft.position),roundi(absf(speed)*3.6),Engine.get_frames_per_second()]
+        var suffix := ""
+        if timing.size()>=60:
+            var ordered := timing.duplicate()
+            ordered.sort()
+            suffix = "   ·   p95 %.1f ms"%ordered[clampi(ceili(.95*ordered.size())-1,0,ordered.size()-1)]
+        metrics.text = "%s   ·   %d km/h   ·   %d FPS%s"%[
+            world.district(craft.position),roundi(absf(speed)*3.6),Engine.get_frames_per_second(),suffix]
