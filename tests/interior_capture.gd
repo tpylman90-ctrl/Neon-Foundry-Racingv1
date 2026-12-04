@@ -133,7 +133,7 @@ func run() -> void:
     map.position=Vector2(247.,38.)
     map.scale=Vector2(3.,3.)
     canvas.add_child(map)
-    map.set_vehicle(Vector3(0.,.65,415.),Vector3.BACK)
+    map.set_vehicle(Vector3(-355.,.65,736.),Vector3.BACK)
     if not await snap(out,"City_7_Accurate_Shop_Pins"):
         quit(10)
         return

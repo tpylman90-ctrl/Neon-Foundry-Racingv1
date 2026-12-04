@@ -39,6 +39,10 @@ static func pin_world(id: String) -> Vector2:
 static func pin_offset(id: String) -> Vector2:
     if id=="courier":
         return Vector2(-9,-1)
+    # The Canal Road pull-off is narrow on the map: move the badge along the bank
+    # rather than drawing its center in the water. The leader remains at the bay.
+    if id=="decor":
+        return Vector2(3.,9.)
     return Vector2(8.*float(SHOPS.SIDES[id]),0.)
 
 func _draw() -> void:
