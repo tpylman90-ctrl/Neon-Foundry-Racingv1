@@ -1,5 +1,7 @@
 extends SceneTree
 const DATA := preload("res://scripts/market/catalog.gd")
+const STREETS := preload("res://scripts/market/street_shops.gd")
+const ROOM := preload("res://scripts/market/shop_interior.gd")
 const PROFILE := preload("res://scripts/market/progress.gd")
 var failed := false
 var game: Node
@@ -33,11 +35,49 @@ func stop_at(p: Vector2) -> void:
     await process_frame
     await process_frame
 
+func walk_to(where: Vector3) -> void:
+    var target := Vector2(where.x,where.z)
+    for i in 255:
+        var v := target-Vector2(game.player.position.x,game.player.position.z)
+        if v.length()<.56:
+            break
+        game.player.rotation.y=atan2(-v.x,-v.y)
+        game.walk_controls.movement=Vector2(0,-1)
+        await physics_frame
+    game.walk_controls.movement=Vector2.ZERO
+    await process_frame
+    require(target.distance_to(Vector2(game.player.position.x,game.player.position.z))<.85,"Walkable aisle reached %s from %s"%[where,game.player.position])
+
 func open_site(kind: String) -> bool:
     var p: Vector2=DATA.PLACES[kind].position
     await stop_at(p)
-    require(game.market_button.visible,"Roadside action at "+kind)
-    tap(game.market_button.get_global_rect().get_center())
+    if kind=="courier":
+        tap(game.market_button.get_global_rect().get_center())
+    else:
+        require(not game.market_button.visible and not game.shop_panel.showing(),"No vendor shortcut from the road")
+        var bay := STREETS.parking_bay(kind)
+        await stop_at(bay)
+        require(game.market_button.visible,"Marked parking action at "+kind)
+        tap(game.market_button.get_global_rect().get_center())
+        await physics_frame
+        await process_frame
+        require(not game.driving and game.parked_shop==kind and game.inside_shop.is_empty(),"Parking spawns the player outside, not in the shop")
+        var door := STREETS.front_door(kind)
+        await walk_to(Vector3(door.x,.9,door.y))
+        require(game.market_button.visible and game._market_target()=="door:"+kind,"The marked door is reachable on foot")
+        tap(game.market_button.get_global_rect().get_center())
+        await physics_frame
+        await process_frame
+        require(is_instance_valid(game.interior) and game.inside_shop==kind and not game.shop_panel.showing(),"Door opens a free-walk interior")
+        if not is_instance_valid(game.interior):
+            return false
+        require(game._market_target()=="exit","Counter cannot be used from the door")
+        var o: Vector3=game.interior.position
+        var desk: Vector3=game.interior.counter_point
+        await walk_to(o+Vector3(desk.x,.88,4.32))
+        await walk_to(o+Vector3(desk.x,.88,desk.z))
+        require(game._market_target()=="counter:"+kind,"Counter reached through the actual room collision")
+        tap(game.market_button.get_global_rect().get_center())
     await process_frame
     await process_frame
     var ok: bool=game.shop_panel.showing() and game.shop_panel.kind==kind
@@ -48,7 +88,27 @@ func close() -> void:
     if game.shop_panel.showing():
         tap(game.shop_panel.close_button.get_global_rect().get_center())
         await process_frame
-        require(not game.shop_panel.showing(),"Touch closes the shop")
+        require(not game.shop_panel.showing(),"Touch closes the shop menu")
+    if is_instance_valid(game.interior):
+        var spot: String=game.inside_shop
+        var parked: Vector3=game.craft.position
+        var o: Vector3=game.interior.position
+        var desk: Vector3=game.interior.counter_point
+        await walk_to(o+Vector3(desk.x,.88,4.31))
+        await walk_to(o+ROOM.SPAWN)
+        require(game._market_target()=="exit","The exit is walkable")
+        tap(game.market_button.get_global_rect().get_center())
+        await physics_frame
+        await process_frame
+        require(game.inside_shop.is_empty() and not game.driving and game.craft.position.is_equal_approx(parked),"Door returns next to the same parked craft")
+        var bay := STREETS.parking_bay(spot)
+        var side: float=STREETS.SIDES[spot]
+        await walk_to(Vector3(bay.x+side*1.31,.91,bay.y))
+        require(game.action.visible,"Player can reboard the parked craft")
+        tap(game.action.get_global_rect().get_center())
+        await physics_frame
+        await process_frame
+        require(game.driving,"One touch reboards after a shop visit")
 
 func tap_first() -> void:
     var button: Button=game.shop_panel.first_action
@@ -143,5 +203,5 @@ func run() -> void:
     require(not invalid.ok and reloaded.balance==460,"Invalid purchase cannot alter wallet")
     DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path))
     if not failed:
-        print("MARKET_SMOKE: PASS | earned, spent, equipped, painted, decorated and reloaded")
+        print("MARKET_SMOKE: PASS | parked, walked four interiors, purchased, returned and reloaded")
     quit(1 if failed else 0)

@@ -10,6 +10,14 @@ const STONE := Color("#8c8780")
 const AMBER := Color("#ffd39a")
 const CYAN := Color("#8ae6e6")
 
+static func parking_bay(id: String) -> Vector2:
+    var p: Vector2 = DATA.PLACES[id].position
+    return p+Vector2(SIDES[id]*12.1,5.2)
+
+static func front_door(id: String) -> Vector2:
+    var p: Vector2 = DATA.PLACES[id].position
+    return p+Vector2(SIDES[id]*16.02,1.6)
+
 static func footprint(id: String) -> Rect2:
     var p: Vector2 = DATA.PLACES[id].position
     return Rect2(p+Vector2(SIDES[id]*22.-7.6,-12.0),Vector2(15.2,24.0))
@@ -79,7 +87,31 @@ func _site(id: String) -> void:
     B.build(node,lights,"Lit accents",true)
     _letters(node,str(place.name).to_upper(),Vector3(-6.81,5.37,0),tint,PI*-.5,1.0)
     _letters(node,str(place.hint),Vector3(-6.82,4.99,0),Color("#c2d4da"),PI*-.5,.43)
-    _road_marker(Vector3(place.position.x+s*10.8,0,place.position.y-5.*s),tint,str(place.name).to_upper(),"STOP TO VISIT")
+    _road_marker(Vector3(place.position.x+s*10.8,0,place.position.y-5.*s),tint,str(place.name).to_upper(),"PULL INTO GOLD BAY")
+    _pull_off(id,tint)
+
+func _pull_off(id: String, accent: Color) -> void:
+    var pad := parking_bay(id)
+    var entrance := front_door(id)
+    var sign: float=SIDES[id]
+    var b: Array=[]
+    var lamps: Array=[]
+    # Paint and doorstep lie above the carriageway, without a hidden curb collider.
+    B.add(b,Vector3(pad.x,-.015,pad.y),Vector3(3.05,.060,6.5),Color("#4d5961"))
+    for s in [-1.,1.]:
+        B.add(lamps,Vector3(pad.x+float(s)*1.37,.041,pad.y),Vector3(.103,.017,6.1),Color("#f7cb8c"))
+        B.add(lamps,Vector3(pad.x,.042,pad.y+float(s)*3.05),Vector3(2.78,.017,.105),Color("#f7cb8c"))
+    for j in 5:
+        B.add(lamps,Vector3(pad.x+sign*(1.79+j*.38),.045,pad.y-1.02-j*.47),Vector3(.29,.019,.18),accent)
+    for off in [-.93,.93]:
+        B.add(b,Vector3(entrance.x,1.21,entrance.y+float(off)),Vector3(.15,2.42,.17),Color("#1c2e39"))
+        B.add(lamps,Vector3(entrance.x-sign*.091,1.37,entrance.y+float(off)),Vector3(.084,1.74,.105),accent)
+    B.add(b,Vector3(entrance.x,2.46,entrance.y),Vector3(.27,.25,2.05),Color("#2b3d4b"))
+    B.add(lamps,Vector3(entrance.x-sign*.16,2.48,entrance.y),Vector3(.059,.089,1.76),Color("#fbe2af"))
+    B.add(b,Vector3(entrance.x-.27*sign,.032,entrance.y),Vector3(.88,.062,1.85),Color("#647684"))
+    B.build(self,b,"Parking pad and entry")
+    B.build(self,lamps,"Bay and door markers",true)
+    _letters(self,"ENTER",Vector3(entrance.x-sign*.19,2.85,entrance.y),accent,-sign*PI*.5,.64)
 
 func _showroom(parent: Node3D,b: Array,l: Array,c: Color) -> void:
     var raise_roof := Basis(Vector3.BACK,.104)

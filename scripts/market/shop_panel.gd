@@ -76,6 +76,7 @@ func _ready() -> void:
 func open_panel(shop: String, profile) -> void:
     kind=shop
     wallet=profile
+    close_button.text="Back to garage" if shop=="garage" else ("Back to road" if shop=="courier" else "Back to shop")
     ui.show()
     refresh()
     if not OS.has_feature("mobile"):

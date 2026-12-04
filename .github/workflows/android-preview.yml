@@ -1,7 +1,7 @@
-name: Foundry City Market preview
+name: Foundry Walk-In Shops preview
 on:
   push:
-    branches: [main, preview/city-market]
+    branches: [main, preview/walk-in-shops]
     paths:
       - '.github/workflows/android-preview.yml'
       - 'assets/**'
@@ -63,21 +63,21 @@ jobs:
           grep -Fx 'GARAGE_TOUCH_SMOKE: PASS' garage-test.log
           timeout 45 godot --headless --script res://tests/city_network_smoke.gd | tee city-test.log
           grep -F 'CITY_NETWORK_SMOKE: PASS' city-test.log
-          timeout 45 godot --headless --script res://tests/market_smoke.gd -- --touch-preview | tee market-test.log
+          timeout 105 godot --headless --fixed-fps 60 --script res://tests/market_smoke.gd -- --touch-preview | tee market-test.log
           grep -F 'MARKET_SMOKE: PASS' market-test.log
       - name: Export ARM64 side-by-side preview for signing
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build
-          sed -i 's/package\/signed=true/package\/signed=false/;s/districtprototype"/districtprototype.garagefix"/;s/version\/code=1/version\/code=8/;s/version\/name="1.0"/version\/name="1.0.7-city-market"/;s/Foundry District Drive"/Foundry District Drive Fix"/;s/,\*\.log"/,*.log,tests\/garage_touch_smoke.gd,tests\/city_network_smoke.gd,tests\/press_row_capture.gd,tests\/dusk_ab_capture.gd,tests\/market_smoke.gd,tests\/market_capture.gd"/' export_presets.cfg
-          apk="$PWD/build/Foundry-City-Market-unsigned.apk"
+          sed -i 's/package\/signed=true/package\/signed=false/;s/districtprototype"/districtprototype.garagefix"/;s/version\/code=1/version\/code=9/;s/version\/name="1.0"/version\/name="1.0.8-walk-in-shops"/;s/Foundry District Drive"/Foundry District Drive Fix"/;s/,\*\.log"/,*.log,tests\/garage_touch_smoke.gd,tests\/city_network_smoke.gd,tests\/press_row_capture.gd,tests\/dusk_ab_capture.gd,tests\/market_smoke.gd,tests\/market_capture.gd,tests\/interior_capture.gd"/' export_presets.cfg
+          apk="$PWD/build/Foundry-Walk-In-Shops-unsigned.apk"
           godot --headless --export-release Android "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$apk" > build/apk-info.txt
           grep -F "package: name='com.neonfoundry.racing.districtprototype.garagefix'" build/apk-info.txt
           grep -Fx "native-code: 'arm64-v8a'" build/apk-info.txt
           git rev-parse HEAD > build/source-commit.txt
-          (cd build; sha256sum Foundry-City-Market-unsigned.apk > apk-sha256.txt)
+          (cd build; sha256sum Foundry-Walk-In-Shops-unsigned.apk > apk-sha256.txt)
           cp garage-test.log city-test.log market-test.log build/
       - uses: actions/upload-artifact@v4
         with:
@@ -89,7 +89,7 @@ jobs:
   render-review:
     runs-on: ubuntu-24.04
     timeout-minutes: 11
-    if: github.ref == 'refs/heads/preview/city-market'
+    if: github.ref == 'refs/heads/preview/walk-in-shops'
     steps:
       - uses: actions/checkout@v5
       - name: Prepare real OpenGL viewport on Mesa
@@ -111,15 +111,15 @@ jobs:
         run: |
           set -euo pipefail
           godot --headless --editor --import
-          export MARKET_CAPTURE_DIR="$PWD/market-frames"
-          mkdir -p "$MARKET_CAPTURE_DIR"
-          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 1280x720 --rendering-method gl_compatibility --script res://tests/market_capture.gd -- --touch-preview 2>&1 | tee viewport.log
-          grep -F 'MARKET_VIEWPORT: 6 engine frames' viewport.log
+          export INTERIOR_CAPTURE_DIR="$PWD/interior-frames"
+          mkdir -p "$INTERIOR_CAPTURE_DIR"
+          timeout 120 xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 1280x720 --rendering-method gl_compatibility --script res://tests/interior_capture.gd -- --touch-preview 2>&1 | tee viewport.log
+          grep -F 'INTERIOR_VIEWPORT: 6 engine frames' viewport.log
           if grep -Eiq 'Shader compilation failed|SHADER ERROR|SCRIPT ERROR' viewport.log; then exit 1; fi
-          test "$(find market-frames -name '*.jpg' | wc -l)" = 6
+          test "$(find interior-frames -name '*.jpg' | wc -l)" = 6
       - uses: actions/upload-artifact@v4
         with:
-          name: Foundry-Market-Godot-Viewports
-          path: market-frames/
+          name: Foundry-Interior-Godot-Viewports
+          path: interior-frames/
           if-no-files-found: error
           retention-days: 14
