@@ -120,6 +120,13 @@ func open_site(kind: String) -> bool:
         var o: Vector3=game.interior.position
         var desk: Vector3=game.interior.counter_point
         require(game.interior.find_children("*","Light3D",true,false).is_empty(),"Every shop uses the pre-baked light rig")
+        var fixtures := game.interior.features.get_node_or_null("Retail asset library") as Node3D
+        var counts := {"craft":4,"upgrade":4,"paint":5,"decor":6}
+        require(fixtures!=null and fixtures.get_child_count()==counts[kind],"The correct shop's retail models are present")
+        if fixtures:
+            for node in fixtures.find_children("*","MeshInstance3D",true,false):
+                var shader := node.get_active_material(0) as ShaderMaterial
+                require(shader!=null and shader.get_shader_parameter("has_diffuse"),"Vendor model keeps its texture under baked light")
         require(not game.garage_lights_on,"No garage fill lamps render during the shop visit")
         require(game.mood.extras.find_children("*","OmniLight3D",true,false).is_empty(),"City fixture lamps use the baked road field")
         if kind=="decor":

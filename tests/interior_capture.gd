@@ -36,9 +36,9 @@ func run() -> void:
     game.add_child(photos)
     # Each pair is a full-room establishing angle plus an eye-level walk-up.
     var close: Dictionary={
-        "craft":[Vector3(-1.45,1.80,3.92),Vector3(-5.45,1.17,1.48)],
-        "upgrade":[Vector3(-1.35,1.84,4.28),Vector3(-5.77,1.41,2.22)],
-        "paint":[Vector3(1.58,1.73,5.74),Vector3(5.38,1.23,4.52)],
+        "craft":[Vector3(-1.45,1.80,3.92),Vector3(4.82,1.05,1.65)],
+        "upgrade":[Vector3(-1.35,1.84,4.28),Vector3(4.48,1.00,1.68)],
+        "paint":[Vector3(-2.86,1.67,-2.34),Vector3(-5.49,.96,-4.28)],
         "decor":[Vector3(-1.11,1.78,3.97),Vector3(-5.54,1.44,1.20)],
     }
     for shot in [["craft","Talon_Showroom"],["upgrade","Forge_Lab"],["paint","Prism_Studio"],["decor","Bay_And_Beam"]]:

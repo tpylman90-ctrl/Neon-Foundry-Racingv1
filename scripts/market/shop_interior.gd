@@ -2,6 +2,7 @@ extends Node3D
 const DEPT := preload("res://scripts/market/fitted_departments.gd")
 const BAKE := preload("res://scripts/market/shop_baked_light.gd")
 const BAY := preload("res://scripts/market/bay_showroom.gd")
+const RETAIL := preload("res://scripts/market/retail_library.gd")
 const DRESS := preload("res://scripts/market/shop_dressing.gd")
 const B := preload("res://scripts/world/city_batch.gd")
 const ART := preload("res://scripts/world/city_art.gd")
@@ -12,7 +13,6 @@ const FIXTURES := {
     "console":preload("res://assets/interiors/library/Counter_Console.glb"),
     "plinth":preload("res://assets/interiors/library/Showroom_Plinth.glb"),
     "lift":preload("res://assets/interiors/library/Twin_Rail_Lift.glb"),
-    "cart":preload("res://assets/interiors/library/Mechanic_Cart.glb"),
     "swatches":preload("res://assets/interiors/library/Finish_Library.glb"),
     "shelf":preload("res://assets/interiors/library/Display_Shelf.glb"),
     "bench":preload("res://assets/interiors/library/Transit_Bench.glb"),
@@ -57,6 +57,7 @@ func build(id: String) -> void:
         "decor": _bay(accent)
     DRESS.interior(self,kind,accent)
     DEPT.display(self,kind,DESKS[kind],accent)
+    RETAIL.fit(self,kind,DESKS[kind])
     var finish: String={"craft":"shop_cast","upgrade":"shop_metal","paint":"shop_smooth","decor":"shop_block"}[kind]
     B.build(self,detail,"Room architecture",false,finish)
     B.build(self,glow,"Architectural lighting",true)
@@ -190,7 +191,6 @@ func _forge(c: Color) -> void:
     _frame("lift",at,0.,1.2,Vector3(2.77,.65,4.86))
     _vehicle(at+Vector3(0,1.40,-.10),.0,1.29)
     _text("FLUX DRIVE STATION",at+Vector3(0,.59,3.08),c,.36)
-    _frame("cart",Vector3(4.60,0,1.74),.36,1.05,Vector3(1.25,1.02,.70))
     _frame("shelf",Vector3(5.31,0,-4.15),-PI*.5,1.,Vector3(2.53,2.2,.73))
     _size(Vector3(4.95,.196,3.4),Vector3(1.44,.29,1.47),dark_metal())
     for i in 6:

@@ -11,7 +11,6 @@ const OAK := Color("#ac7955")
 const COOL := Color("#caeff4")
 const PATCHES := {
     "craft":preload("res://assets/interiors/signature/Talon_Aero_Prototype.glb"),
-    "lounge":preload("res://assets/interiors/signature/Stitched_Lounge_Settee.glb"),
     "upgrade":preload("res://assets/interiors/signature/Flux_Bench_Dyno.glb"),
     "paint":preload("res://assets/interiors/signature/Prism_Mixing_Pump.glb"),
     "molds":preload("res://assets/interiors/signature/Prism_Painted_Door_Molds.glb"),
@@ -72,7 +71,6 @@ static func interior(r: Node3D, id: String, accent: Color) -> void:
     match id:
         "craft":
             prop(r,"craft",Vector3(-4.75,0,-5.31),.22,Vector3(1.97,1.39,.88))
-            prop(r,"lounge",Vector3(4.91,0,1.46),-PI*.5,Vector3(2.02,1.10,.97))
             r._text("K2   /   AERO STUDY",Vector3(-4.72,1.77,-5.68),COOL,.26)
             r._text("DELIVERY LOUNGE",Vector3(6.36,2.13,1.46),WHITE,.27,-PI*.5)
             for k in 3:

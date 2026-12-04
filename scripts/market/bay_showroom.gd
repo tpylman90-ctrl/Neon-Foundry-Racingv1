@@ -7,9 +7,7 @@ const STOCK := preload("res://assets/interiors/bay_retail/Stocked_Hardware_Run.g
 const WORKS := preload("res://assets/interiors/bay_retail/Fitted_Workbench.glb")
 const ISLAND := preload("res://assets/interiors/bay_retail/Finish_Sample_Island.glb")
 const CASH := preload("res://assets/interiors/bay_retail/Counter_Paperwork.glb")
-const CART := preload("res://assets/interiors/bay_retail/Dispatch_Trolley.glb")
 const CUP := preload("res://assets/interiors/bay_retail/Beam_Cup_Trophy.glb")
-const CHAIR := preload("res://assets/interiors/signature/Stitched_Lounge_Settee.glb")
 const LAMP := preload("res://assets/interiors/signature/Bay_Opal_Task_Lamp.glb")
 const DRAWERS := preload("res://assets/interiors/signature/Bay_Material_Drawers.glb")
 const GRAPHITE := Color("#26342e")
@@ -84,7 +82,6 @@ static func set_dressing(r: Node3D,desk: Vector3) -> void:
     slab(d,Vector3(4.54,.029,4.15),Vector3(3.53,.036,2.60),Color("#847463"))
     for j in range(8):
         slab(d,Vector3(3.03+.42*j,.053,5.407),Vector3(.27,.012,.038),WALNUT)
-    prop(r,CHAIR,Vector3(4.60,0,4.35),Vector3(2.10,1.10,1.0),-.12)
     prop(r,LAMP,Vector3(5.91,0,4.66),Vector3(.73,1.70,.69),-.35)
     prop(r,DRAWERS,Vector3(3.00,0,4.52),Vector3(1.15,.99,.79),-.16)
     prop(r,CUP,Vector3(.51,0,-5.88),Vector3(1.02,1.52,1.02))
@@ -95,7 +92,6 @@ static func set_dressing(r: Node3D,desk: Vector3) -> void:
 
     # Checkout: receipt printer and catalogues on top, stock cart and packing behind.
     prop(r,CASH,desk+Vector3(-.48,1.112,.06),Vector3.ZERO,-.08)
-    prop(r,CART,Vector3(-2.18,0,-6.28),Vector3(1.19,1.,.72),.22)
     placard(r,d,Vector3(-4.04,2.39,-7.42),"ORDERS & COLLECTION","CANAL ROAD    /    UNIT 04",3.95)
     for j in 4:
         slab(d,Vector3(-4.86+j*.54,1.24,-7.45),Vector3(.44,.62,.027),[JUNIPER,WALNUT,PAPER,MAT][j])
