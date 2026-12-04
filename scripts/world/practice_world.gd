@@ -111,8 +111,6 @@ func _road_span(paving: Array, paint: Array, rail: Array, a: Vector2, b: Vector2
     var top := Vector3.UP*.108
     for side in [-1.,1.]:
         var side_factor := float(side)
-        var tire := basis.x*side_factor*(width*.22)
-        _span(paint,pa+Vector3.UP*.091+tire,pb+Vector3.UP*.091+tire,.61,.003,Color("#3d444d"))
         var shift: Vector3 = basis.x*(width*.5-.75)*side_factor
         _span(paint,pa+top+shift,pb+top+shift,.14,.012,WHITE)
         var drains := maxi(1,floori(distance/33.))

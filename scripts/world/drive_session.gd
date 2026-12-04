@@ -54,11 +54,11 @@ func _ready() -> void:
     env.fog_density = .00115
     env.ambient_light_color = Color("#cbd4e2")
     $Environment.environment = env
-    env.ambient_light_energy = .94
+    env.ambient_light_energy = .87
     $Sun.rotation_degrees = Vector3(-26,-62,0)
     $Sun.light_color = Color("#ffe2c0")
-    $Sun.light_energy = 1.22
-    $Sun.directional_shadow_max_distance = 92.0
+    $Sun.light_energy = 1.10
+    $Sun.directional_shadow_max_distance = 77.0
 
 func _make_craft() -> void:
     craft.name = "StarterCraft"

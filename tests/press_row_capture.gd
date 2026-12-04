@@ -26,11 +26,12 @@ func run() -> void:
     if not garage.driving:
         quit(4)
         return
+    garage.display.hide()
     garage.set_physics_process(false)
     garage.craft.rotation.y = PI
     var shots := [
         [Vector3(1.,.65,19.),"01_Press_Row_Cockpit",false],
-        [Vector3(-1.65,.65,40.),"02_Press_Row_Chase",true],
+        [Vector3(-1.65,.65,32.),"02_Press_Row_Chase",true],
         [Vector3(1.3,.65,73.),"03_Refractory_Hall",true],
     ]
     for shot in shots:
