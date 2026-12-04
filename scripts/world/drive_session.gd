@@ -1,6 +1,13 @@
 extends Node3D
 
 const MAP := preload("res://scripts/world/practice_world.gd")
+const CATALOG := preload("res://scripts/market/catalog.gd")
+const PROFILE := preload("res://scripts/market/progress.gd")
+const CONTRACT := preload("res://scripts/market/courier.gd")
+const SHOP := preload("res://scripts/market/shop_panel.gd")
+const SHOP_WORLD := preload("res://scripts/market/street_shops.gd")
+const DECOR := preload("res://scripts/market/garage_decor.gd")
+const KITE := preload("res://assets/craft/Kite_S2.glb")
 const DUSK := preload("res://scripts/world/city_dusk.gd")
 const MINIMAP := preload("res://scripts/world/city_minimap.gd")
 const STARTER_VISUAL := preload("res://assets/craft/Yardbird_01.glb")
@@ -22,6 +29,16 @@ var view: Button
 var throttle_pad: Button
 var brake_pad: Button
 var steer_pad: Button
+var profile
+var courier := CONTRACT.new()
+var shop_panel: CanvasLayer
+var shop_street: Node3D
+var furniture: Node3D
+var market_button: Button
+var market_status: Label
+var notice := ""
+var notice_time := 0.0
+var old_mouse := Input.MOUSE_MODE_VISIBLE
 var return_button: Button
 var look_button: Button
 var mood: Node3D
@@ -47,8 +64,23 @@ func _ready() -> void:
     world = MAP.new()
     world.name = "PracticeWorld"
     add_child(world)
+    var test_path := OS.get_environment("FOUNDRY_SAVE_PATH")
+    profile = PROFILE.new() if test_path.is_empty() else PROFILE.new(test_path)
     _make_craft()
     _make_display()
+    shop_street=SHOP_WORLD.new()
+    shop_street.name="CityMarketDestinations"
+    add_child(shop_street)
+    furniture=DECOR.new()
+    furniture.name="PlayerDecor"
+    add_child(furniture)
+    furniture.update_placements(profile)
+    shop_panel=SHOP.new()
+    shop_panel.touch_mode=walk_controls.touch_mode
+    add_child(shop_panel)
+    shop_panel.closed.connect(_close_market)
+    shop_panel.item_clicked.connect(_buy_market_item)
+    shop_panel.delivery_clicked.connect(_begin_delivery)
     var env: Environment = $Environment.environment.duplicate()
     var sky_material := ProceduralSkyMaterial.new()
     sky_material.sky_top_color = Color("#4b6184")
@@ -114,10 +146,7 @@ func _make_craft() -> void:
     hull.size = Vector3(1.36,.55,2.60)
     collision.shape = hull
     craft.add_child(collision)
-    # The model is visual only: preserve the original collider, pivot and cameras.
-    var visual := STARTER_VISUAL.instantiate() as Node3D
-    visual.name = "StarterCraftVisual"
-    craft.add_child(visual)
+    _apply_craft()
     cockpit.position = Vector3(0,.62,.12)
     cockpit.fov = 78
     craft.add_child(cockpit)
@@ -125,6 +154,30 @@ func _make_craft() -> void:
     chase.rotation.x = -.27
     chase.fov = 75
     craft.add_child(chase)
+
+func _apply_craft() -> void:
+    var old := craft.get_node_or_null("StarterCraftVisual")
+    if old:
+        craft.remove_child(old)
+        old.queue_free()
+    var pack: PackedScene = KITE if profile.craft=="kite" else STARTER_VISUAL
+    var visual := pack.instantiate() as Node3D
+    visual.name = "StarterCraftVisual"
+    visual.set_meta("owned_craft",profile.craft)
+    craft.add_child(visual)
+    for leaf in visual.find_children("*","MeshInstance3D",true,false):
+        var mesh_node := leaf as MeshInstance3D
+        mesh_node.layers=8
+        if profile.paint=="factory":
+            continue
+        for i in mesh_node.mesh.get_surface_count():
+            var mat := mesh_node.mesh.surface_get_material(i) as StandardMaterial3D
+            if mat and (mat.resource_name.begins_with("Burnt saffron") or mat.resource_name.begins_with("Paint |")):
+                var revised := mat.duplicate() as StandardMaterial3D
+                revised.albedo_color=CATALOG.ITEMS[profile.paint].color
+                revised.metallic=.54
+                revised.roughness=.25
+                mesh_node.set_surface_override_material(i,revised)
 
 func _make_display() -> void:
     display = CanvasLayer.new()
@@ -146,6 +199,13 @@ func _make_display() -> void:
     return_button.pressed.connect(_return_to_garage)
     look_button = _button("Look: Dusk",Vector2(0,84),Vector2(172,42))
     look_button.pressed.connect(_toggle_look)
+    market_status=Label.new()
+    market_status.position=Vector2(24,131)
+    market_status.add_theme_font_size_override("font_size",17)
+    market_status.add_theme_color_override("font_color",Color("#f4ce9a"))
+    display.add_child(market_status)
+    market_button=_button("Decorate garage",Vector2(0,162),Vector2(232,48))
+    market_button.pressed.connect(_market_action)
     minimap = MINIMAP.new()
     minimap.anchor_left = 1
     minimap.anchor_right = 1
@@ -166,6 +226,7 @@ func _make_display() -> void:
         view.mouse_filter = Control.MOUSE_FILTER_IGNORE
         return_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
         look_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        market_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
     for pad in [steer_pad,brake_pad,throttle_pad]:
         pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _set_drive_ui(false)
@@ -189,10 +250,28 @@ func _button(title: String, offset: Vector2, dimensions: Vector2) -> Button:
     return button
 
 func is_board_button_at(point: Vector2) -> bool:
-    return is_instance_valid(action) and action.visible and not driving and action.get_global_rect().has_point(point)
+    if driving:
+        return false
+    return (is_instance_valid(action) and action.visible and action.get_global_rect().has_point(point)) or (
+        is_instance_valid(market_button) and market_button.visible and market_button.get_global_rect().has_point(point))
 
 func _input(event: InputEvent) -> void:
+    if is_instance_valid(shop_panel) and shop_panel.showing():
+        if shop_panel.touch_event(event):
+            get_viewport().set_input_as_handled()
+            return
+        if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_ESCAPE:
+            _close_market()
+            get_viewport().set_input_as_handled()
+        return
+    if not driving and walk_controls.touch_mode and event is InputEventScreenTouch and event.pressed and not event.canceled:
+        if market_button.visible and market_button.get_global_rect().has_point(event.position):
+            _market_action()
+            get_viewport().set_input_as_handled()
+            return
     if event is InputEventKey and event.pressed and not event.echo:
+        if event.physical_keycode == KEY_F:
+            _market_action()
         if event.physical_keycode == KEY_E:
             _interact()
         if event.physical_keycode == KEY_C and driving:
@@ -213,6 +292,8 @@ func _input(event: InputEvent) -> void:
                 _return_to_garage()
             elif driving and look_button.visible and look_button.get_global_rect().has_point(event.position):
                 _toggle_look()
+            elif driving and market_button.visible and market_button.get_global_rect().has_point(event.position):
+                _market_action()
             elif driving and throttle_finger == -1 and throttle_pad.get_global_rect().has_point(event.position):
                 throttle_finger = event.index
             elif driving and brake_finger == -1 and brake_pad.get_global_rect().has_point(event.position):
@@ -237,6 +318,101 @@ func _input(event: InputEvent) -> void:
     else:
         return
     get_viewport().set_input_as_handled()
+
+func _market_target() -> String:
+    if not driving:
+        return "garage" if player.position.z>-6.7 and player.position.z<7.1 and absf(player.position.x)<5.15 else ""
+    if courier.running or absf(speed)>2.6:
+        return ""
+    var pos := Vector2(craft.position.x,craft.position.z)
+    var chosen := ""
+    var best := 15.0
+    for id in CATALOG.PLACES:
+        var dist: float = pos.distance_to(CATALOG.PLACES[id].position)
+        if dist<best:
+            best=dist
+            chosen=id
+    return chosen
+
+func _market_action() -> void:
+    if not is_instance_valid(shop_panel) or shop_panel.showing():
+        return
+    var target := _market_target()
+    if target.is_empty():
+        return
+    speed=0.
+    craft.velocity=Vector3.ZERO
+    throttle_finger=-1
+    brake_finger=-1
+    steer_finger=-1
+    touch_steer=0.
+    walk_controls.set_process_input(false)
+    player.set_physics_process(false)
+    player.set_process_unhandled_input(false)
+    old_mouse=Input.mouse_mode
+    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+    display.hide()
+    shop_panel.open_panel(target,profile)
+
+func _close_market() -> void:
+    if not shop_panel.showing():
+        return
+    shop_panel.shut()
+    display.show()
+    if not driving:
+        walk_controls._reset_center()
+        walk_controls.set_process_input(true)
+        player.set_physics_process(true)
+        player.set_process_unhandled_input(true)
+    Input.mouse_mode=old_mouse
+    _refresh_market_hud()
+
+func _buy_market_item(id: String) -> void:
+    var tab: String = shop_panel.kind
+    if not shop_panel.showing() or not CATALOG.STOCK.get(tab,[]).has(id):
+        return
+    var before_craft: String = profile.craft
+    var before_paint: String = profile.paint
+    var result: Dictionary = profile.use_item(id,tab!="garage")
+    if result.ok:
+        if before_craft!=profile.craft or before_paint!=profile.paint:
+            _apply_craft()
+        if CATALOG.ITEMS[id].kind=="decor":
+            furniture.update_placements(profile)
+        notice=result.message
+        notice_time=4.5
+    shop_panel.refresh(result.message)
+
+func _begin_delivery() -> void:
+    if shop_panel.kind!="courier" or not driving:
+        return
+    if courier.start(Vector2(craft.position.x,craft.position.z)):
+        notice="Courier started. Follow the gold gate."
+        notice_time=4.0
+        _close_market()
+
+func _refresh_market_hud() -> void:
+    var target := _market_target()
+    market_button.visible=not target.is_empty()
+    if target=="garage":
+        market_button.text="Decorate garage"
+    elif not target.is_empty():
+        market_button.text=("Start courier • 650 CR" if target=="courier" else "Visit "+CATALOG.PLACES[target].name)
+    if not driving and target.is_empty():
+        market_status.text=""
+        return
+    var line := "%d CR"%profile.balance
+    if courier.running:
+        line+="   ·   Gate %d/4: %s   ·   %ds"%[courier.stage+1,CATALOG.DELIVERY_NAMES[courier.stage],ceili(courier.remaining)]
+    elif notice_time>0.:
+        line+="   ·   "+notice
+    elif driving and target.is_empty():
+        var p := Vector2(craft.position.x,craft.position.z)
+        for id in CATALOG.PLACES:
+            if p.distance_to(CATALOG.PLACES[id].position)<30.:
+                line+="   ·   Slow down to visit "+CATALOG.PLACES[id].name
+                break
+    market_status.text=line
 
 func _can_park() -> bool:
     return Vector2(craft.position.x-PARK.x,craft.position.z-PARK.z).length()<2.65 and absf(speed)<1.05
@@ -299,6 +475,10 @@ func _return_to_garage() -> void:
     if not driving:
         return
     # Recovery returns the same vehicle to the cradle without scene reload.
+    if courier.running:
+        courier.abort()
+        notice="Delivery canceled on garage return."
+        notice_time=4.0
     craft.position = PARK
     craft.rotation.y = PI
     craft.velocity = Vector3.ZERO
@@ -317,6 +497,8 @@ func _notification(what: int) -> void:
         touch_steer = 0.0
 
 func _physics_process(delta: float) -> void:
+    if shop_panel.showing():
+        return
     if not driving:
         near_craft = player.position.distance_to(craft.position)<2.65
         action.visible = near_craft
@@ -327,22 +509,28 @@ func _physics_process(delta: float) -> void:
     var throttle := throttle_finger>=0 or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
     var brake := brake_finger>=0 or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)
     var steer := touch_steer+float(Input.is_physical_key_pressed(KEY_D))+float(Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A))-float(Input.is_physical_key_pressed(KEY_LEFT))
-    var speed_limit := 10.0 if craft.position.z<17 and absf(craft.position.x)<10 else TOP_SPEED
+    var speed_limit: float = 10.0 if craft.position.z<17 and absf(craft.position.x)<10 else TOP_SPEED*profile.speed_factor()
     if brake:
         speed = move_toward(speed,-7.0,(28.0 if speed>0.0 else 6.5)*delta)
     elif throttle:
-        speed = move_toward(speed,speed_limit,11.0*delta)
+        speed = move_toward(speed,speed_limit,11.0*profile.acceleration_factor()*delta)
     else:
         speed = move_toward(speed,0.0,4.3*delta)
     if speed>speed_limit:
         speed = move_toward(speed,speed_limit,18.0*delta)
     if absf(speed)>.22:
-        craft.rotate_y(-clampf(steer,-1,1)*clampf(absf(speed)*.22,.16,1.48)*signf(speed)*delta)
+        craft.rotate_y(-clampf(steer,-1,1)*clampf(absf(speed)*.22,.16,1.48)*profile.steering_factor()*signf(speed)*delta)
     var target_elevation: float = world.elevation(craft.position)
     craft.position.y = move_toward(craft.position.y,.65+target_elevation,9.0*delta)
     craft.velocity = -craft.basis.z*speed
     if craft.move_and_slide():
         speed *= -.17
+    var info := courier.tick(Vector2(craft.position.x,craft.position.z),delta,profile)
+    if not info.is_empty():
+        notice=info
+        notice_time=5.0
+    var next_gate := courier.target()
+    shop_street.set_gate(next_gate,courier.running,world.elevation(Vector3(next_gate.x,0,next_gate.y)))
     world.update_streaming(craft.position, -craft.basis.z*speed)
     action.visible = _can_park()
     if action.visible:
@@ -353,6 +541,10 @@ func _physics_process(delta: float) -> void:
         message.text = ""
 
 func _process(delta: float) -> void:
+    if shop_panel.showing():
+        return
+    notice_time=maxf(0.,notice_time-delta)
+    _refresh_market_hud()
     if not driving:
         return
     mood.set_craft_at(craft.position,craft.rotation.y,world.elevation(craft.position))
@@ -368,6 +560,7 @@ func _process(delta: float) -> void:
     if display_timer >= .18:
         display_timer = 0.0
         minimap.set_vehicle(craft.position,-craft.basis.z)
+        minimap.show_gate(courier.target(),courier.running)
         var suffix := ""
         if timing.size()>=60:
             var ordered := timing.duplicate()

@@ -73,16 +73,16 @@ func run() -> void:
         var b: Vector2 = track[i+1]
         check(graph[a].has(b),"Tour uses only real links: %s > %s"%[a,b])
         var vector := (b-a).normalized()
-        var steps := ceili(a.distance_to(b)/(.7))
+        var steps := ceili(a.distance_to(b)/(.826))
         for step in range(steps+1):
             var p := a.lerp(b,float(step)/steps)
-            scene.update_streaming(Vector3(p.x,0,p.y),Vector3(vector.x*42,0,vector.y*42))
+            scene.update_streaming(Vector3(p.x,0,p.y),Vector3(vector.x*49.56,0,vector.y*49.56))
             peak = maxi(peak,scene.resident.size())
             visited[PLAN.district(p)] = true
             if step%16==0:
                 await process_frame
     check(visited.size()==5,"Tour touches all five named districts")
-    check(scene.crossings>=15 and scene.late_crossings==0,"No late facade activation during 151 km/h graph traversal")
+    check(scene.crossings>=15 and scene.late_crossings==0,"No late facade activation during 178 km/h tuned graph traversal")
     check(peak<=20 and scene.resident.size()<scene.block_data.size(),"Only nearby street details remain resident")
     var dest := OS.get_environment("CITY_MAP_JSON")
     if not dest.is_empty():

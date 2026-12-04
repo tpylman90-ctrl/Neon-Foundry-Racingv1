@@ -1,5 +1,6 @@
 extends Control
 
+const CATALOG := preload("res://scripts/market/catalog.gd")
 const PLAN := preload("res://scripts/world/city_layout.gd")
 const W := 224.0
 const H := 180.0
@@ -7,6 +8,8 @@ const PAD := 18.0
 var roads: Array[Dictionary] = []
 var car := Vector2.ZERO
 var road_heading := Vector2(0,1)
+var gate_active := false
+var gate_position := Vector2.ZERO
 
 func _ready() -> void:
     mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -16,6 +19,11 @@ func _ready() -> void:
 func set_vehicle(p: Vector3, forward: Vector3) -> void:
     car = Vector2(p.x,p.z)
     road_heading = Vector2(forward.x,forward.z).normalized()
+    queue_redraw()
+
+func show_gate(p: Vector2, active: bool) -> void:
+    gate_position=p
+    gate_active=active
     queue_redraw()
 
 func _project(p: Vector2) -> Vector2:
@@ -40,6 +48,18 @@ func _draw() -> void:
         elif e.kind=="skyway":
             c = Color("#c6ace5")
         draw_line(a,b,c,2.1 if e.kind!="street" else 1.25,true)
+    for id in CATALOG.PLACES:
+        var place: Dictionary = CATALOG.PLACES[id]
+        var q: Vector2 = _project(place.position)
+        # Offset the courier icon to the left of the closely-spaced showroom.
+        var h := q + (Vector2(-9,-1) if id=="courier" else Vector2(6,2))
+        draw_line(q,h,place.color,1.,true)
+        draw_circle(h,5.7,Color("#1d2633"))
+        draw_circle(h,5.1,place.color,false,1.)
+        draw_string(ThemeDB.fallback_font,h+Vector2(-3.2,3.45),place.short,HORIZONTAL_ALIGNMENT_LEFT,-1,8,place.color)
+    if gate_active:
+        var g := _project(gate_position)
+        draw_circle(g,7.2,Color("#fff0a4"),false,1.9,true)
     var home := _project(PLAN.GARAGE)
     draw_rect(Rect2(home-Vector2(4,4),Vector2(8,8)),Color("#f8d08b"))
     var p := _project(car)
@@ -47,4 +67,4 @@ func _draw() -> void:
     var side := Vector2(-f.y,f.x)
     draw_circle(p,8.4,Color("#132430"))
     draw_colored_polygon(PackedVector2Array([p+f*8.4,p-f*5.5+side*5,p-f*5.5-side*5]),Color("#77f0ef"))
-    draw_string(ThemeDB.fallback_font,Vector2(11,16),"CITY MAP    /    FREE DRIVE",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#deebf3"))
+    draw_string(ThemeDB.fallback_font,Vector2(11,16),"CITY MAP   /   SHOPS & COURIER",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#deebf3"))
