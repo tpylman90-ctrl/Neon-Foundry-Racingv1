@@ -3,14 +3,17 @@ extends Node3D
 const PLAN := preload("res://scripts/world/city_layout.gd")
 const BATCH := preload("res://scripts/world/city_batch.gd")
 const BLOCK := preload("res://scripts/world/city_blocks.gd")
+const HERO := preload("res://scripts/world/city_hero.gd")
+const WATER := preload("res://assets/city/canal_water.gdshader")
+const ROAD_SHADER := preload("res://assets/city/road_grit.gdshader")
 const NEAR := 144.0
 const KEEP := 197.0
 const LOOKAHEAD := 1.6
-const ROAD := Color("#343e49")
-const MAIN_ROAD := Color("#3b4350")
+const ROAD := Color("#404955")
+const MAIN_ROAD := Color("#464c56")
 const GOLD := Color("#e3b36c")
 const WHITE := Color("#a9bac4")
-const RAIL := Color("#687f8a")
+const RAIL := Color("#768d98")
 
 var roads: Array[Dictionary] = PLAN.edges()
 var block_data := {}
@@ -39,15 +42,23 @@ func _ready() -> void:
     if current in block_data and not resident.has(current):
         _enable(current)
 
-func _bare_mesh(title: String, center: Vector3, dimensions: Vector3, color: Color) -> void:
+func _bare_mesh(title: String, center: Vector3, dimensions: Vector3, color: Color, shader: Shader = null) -> void:
     var m := MeshInstance3D.new()
     m.name = title
     var b := BoxMesh.new()
     b.size = dimensions
-    var mat := StandardMaterial3D.new()
-    mat.albedo_color = color
-    mat.roughness = .85
-    b.material = mat
+    if shader != null:
+        var material := ShaderMaterial.new()
+        material.shader = shader
+        if shader == ROAD_SHADER:
+            material.set_shader_parameter("surface_pack",BATCH.SURFACE)
+            material.set_shader_parameter("base_tint",color)
+        b.material = material
+    else:
+        var mat := StandardMaterial3D.new()
+        mat.albedo_color = color
+        mat.roughness = .85
+        b.material = mat
     m.mesh = b
     m.position = center
     m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -63,15 +74,9 @@ func _ground() -> void:
     _slab("Ground", -570.,PLAN.CANAL_L,PLAN.START.y,1140.,Color("#59686c"))
     _slab("East bank",PLAN.CANAL_R,565.,PLAN.START.y,1140.,Color("#53656a"))
     _bare_mesh("Apron link",Vector3(0,-.048,(PLAN.START.y+PLAN.Z[0]-PLAN.JUNCTION)*.5),
-        Vector3(11.,.106,PLAN.Z[0]-PLAN.JUNCTION-PLAN.START.y),ROAD)
+        Vector3(11.,.106,PLAN.Z[0]-PLAN.JUNCTION-PLAN.START.y),ROAD,ROAD_SHADER)
     _bare_mesh("Canal water",Vector3((PLAN.CANAL_R+PLAN.CANAL_L)*.5,-.38,575.),
-        Vector3(PLAN.CANAL_R-PLAN.CANAL_L,.075,1127.0),Color("#266279"))
-    var reflections: Array = []
-    for i in 112:
-        var x := lerpf(PLAN.CANAL_L+2,PLAN.CANAL_R-9,float((i*47)%101)/100.)
-        var z := 18.0+i*9.9
-        BATCH.add(reflections,Vector3(x,-.338,z),Vector3(3.2+float(i%7),.005,.16),Color("#53808e").darkened((i%4)*.08))
-    BATCH.build(self,reflections,"Canal highlights")
+        Vector3(PLAN.CANAL_R-PLAN.CANAL_L,.075,1127.0),Color("#266279"),WATER)
 
 func _span(parts: Array, a: Vector3, b: Vector3, w: float, thickness: float, c: Color) -> Basis:
     var line := b-a
@@ -104,8 +109,18 @@ func _road_span(paving: Array, paint: Array, rail: Array, a: Vector2, b: Vector2
         return
     var top := Vector3.UP*.108
     for side in [-1.,1.]:
-        var shift: Vector3 = basis.x*(width*.5-.75)*side
+        var side_factor := float(side)
+        var tire := basis.x*side_factor*(width*.22)
+        _span(paint,pa+Vector3.UP*.091+tire,pb+Vector3.UP*.091+tire,.61,.003,Color("#3d444d"))
+        var shift: Vector3 = basis.x*(width*.5-.75)*side_factor
         _span(paint,pa+top+shift,pb+top+shift,.14,.012,WHITE)
+        var drains := maxi(1,floori(distance/33.))
+        for j in drains:
+            var drain := pa.lerp(pb,(j+.5)/drains)+shift*.91+top
+            BATCH.add(paint,drain,Vector3(.48,.018,1.03),Color("#273641"),basis)
+            for rib in 4:
+                BATCH.add(paint,drain+basis.z*((rib-1.5)*.18)+Vector3.UP*.012,
+                    Vector3(.37,.009,.044),RAIL.darkened(.38),basis)
     var marks := maxi(1,floori(distance/8.))
     for i in marks:
         var center := pa.lerp(pb,(float(i)+.5)/marks)+top
@@ -122,7 +137,7 @@ func _streets() -> void:
             if zi in [0,3,6] and xi in [1,2,3,5]:
                 for stripe in range(7):
                     BATCH.add(crossings_paint,p+Vector3((stripe-3)*1.33,.121,-8.8),Vector3(.55,.013,1.35),WHITE)
-    BATCH.build(self,junctions,"Shared intersections")
+    BATCH.build(self,junctions,"Shared intersections",false,"asphalt")
     BATCH.build(self,crossings_paint,"Boulevard crossings")
     # One draw batch per axis row, keeping large roads cullable in bands.
     var asphalt := {}
@@ -148,7 +163,7 @@ func _streets() -> void:
         else:
             _road_span(asphalt[key],paint[key],rails,a,b,e.width,e.kind)
     for key in asphalt:
-        BATCH.build(self,asphalt[key],"Pavement_"+key)
+        BATCH.build(self,asphalt[key],"Pavement_"+key,false,"asphalt")
         BATCH.build(self,paint[key],"Paint_"+key)
     var banks: Array = []
     for i in PLAN.Z.size()-1:
@@ -185,7 +200,7 @@ func _create_blocks() -> void:
         for x in range(PLAN.X.size()-1):
             var c := Vector2i(x,z)
             var data: Dictionary = BLOCK.profile(c)
-            BATCH.build(self,data.far,"Skyline_%s_%s"%[x,z])
+            BATCH.build(self,data.far,"Skyline_%s_%s"%[x,z],false,"stone")
             if not data.hulls.is_empty():
                 var buildings := StaticBody3D.new()
                 buildings.name = "BuildingCollision_%s_%s"%[x,z]
@@ -201,7 +216,7 @@ func _enable(c: Vector2i) -> void:
     var parent := Node3D.new()
     parent.name = "Detail_%s_%s"%[c.x,c.y]
     add_child(parent)
-    BATCH.build(parent,block_data[c].detail,"Street facade")
+    BATCH.build(parent,block_data[c].detail,"Street facade",false,"stone")
     BATCH.build(parent,block_data[c].light,"Signs and markers",true)
     resident[c] = parent
     last_attach_ms = (Time.get_ticks_usec()-begin)/1000.0
@@ -268,6 +283,16 @@ func _sign(line: String, p: Vector3, color: Color, yaw: float = 0.) -> void:
         add_child(label)
 
 func _landmarks() -> void:
+    HERO.gantry(self,Vector3(0,0,62),22.2,"FOUNDRY 01","INDUSTRIAL DISTRICT   /   SOUTH GATE",Color("#f7ad73"))
+    HERO.gantry(self,Vector3(-355,0,359),17.4,"CITY SKYWAY","ELEVATED ROUTE   /   MERIDIAN",Color("#b8c5f2"))
+    HERO.gantry(self,Vector3(0,0,378),22.2,"NEON EXCHANGE","SIGNAL PLAZA   /   MARKET DISTRICT",Color("#e9a2e7"))
+    HERO.gantry(self,Vector3(201,0,540),17.4,"CANALWORKS","BRIDGE 03   /   QUAYS",Color("#86e0e1"),PI*.5)
+    HERO.gantry(self,Vector3(0,0,764),22.2,"SKYLINE HEIGHTS","RIDGE LOOP   /   NORTH DISTRICT",Color("#bad8ed"))
+    HERO.exchange(self,Vector3(-24,0,578))
+    BATCH.solid(static_body,Vector3(-24,6.8,578),Vector3(22.0,13.6,18.5))
+    for edge in roads:
+        if edge.kind=="canal":
+            HERO.bridge(self,float(edge.a.y),is_equal_approx(float(edge.a.y),540.0))
     _sign("FOUNDRY 01",Vector3(-13.5,0,39),PLAN.COLORS[0].lightened(.35))
     _sign("NEON EXCHANGE",Vector3(14,0,356),PLAN.COLORS[2].lightened(.28))
     _sign("SKYWAY",Vector3(-367,0,365),PLAN.COLORS[4].lightened(.26))

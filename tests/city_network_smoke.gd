@@ -41,6 +41,14 @@ func run() -> void:
     check(scene.roads.size()>=65 and choices>=25,"Network has real navigation choices and cycles")
     check(length>=12000. and bridges>=4,"City coverage and bridge count")
     check(scene.block_data.size()==36,"36 separate city streaming blocks")
+    check(scene.get_node_or_null("Foundry01") != null,
+        "South gate landmark exists")
+    check(scene.get_node_or_null("Exchange signal spire") != null,"Exchange spire exists")
+    check(scene.get_node_or_null("Canal water") != null,"Waterway surface exists")
+    var maximum_detail := 0
+    for data in scene.block_data.values():
+        maximum_detail = maxi(maximum_detail,data.detail.size()+data.light.size())
+    check(maximum_detail<=1100,"Street props remain within the per-block instance budget")
     check(is_equal_approx(scene.elevation(Vector3(-355,0,436)),14.),"Skyway reaches 14 m")
     check(is_zero_approx(scene.elevation(Vector3(-165,0,436))),"Parallel ground road remains flat")
     check(is_zero_approx(scene.elevation(Vector3(-355,0,540))),"Skyway returns to road height before the junction")
@@ -82,6 +90,7 @@ func run() -> void:
     if not failed:
         print("CITY_NETWORK_SMOKE: PASS | %d intersections | %d links | %.2f km | %d bridges | %d crossings, %d late | peak %d/36 detail blocks"%[
             graph.size()-1,scene.roads.size(),length/1000.,bridges,scene.crossings,scene.late_crossings,peak])
+    print("CITY_ART_BUDGET: peak %d detail instances per block"%maximum_detail)
     scene.queue_free()
     await process_frame
     quit(1 if failed else 0)

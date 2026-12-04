@@ -1,6 +1,7 @@
 extends RefCounted
 const PLAN := preload("res://scripts/world/city_layout.gd")
 const BATCH := preload("res://scripts/world/city_batch.gd")
+const ART := preload("res://scripts/world/city_art.gd")
 const WALLS := [Color("#655b54"),Color("#5e6f65"),Color("#485363"),Color("#526c74"),Color("#67778a")]
 const GLAZING := [Color("#263a44"),Color("#304e4e"),Color("#213349"),Color("#28464e"),Color("#293b56")]
 
@@ -47,35 +48,17 @@ static func profile(c: Vector2i) -> Dictionary:
             var crown_h := h*rng.randf_range(.15,.25)
             BATCH.add(far,at+Vector3.UP*(h+crown_h*.5),Vector3(w*.66,crown_h,l*.70),tint.lightened(.13))
             BATCH.add(far,at+Vector3.UP*(h+crown_h+.2),Vector3(w*.59,.7,l*.63),trim.darkened(.20))
-        var levels := mini(8,int(h/5.0))
-        for level in levels:
-            var y := 4.0+level*(h-4.6)/levels
-            # Continuous glazing is broken up by repeated vertical mullions.
-            for s in [-1.,1.]:
-                BATCH.add(details,at+Vector3(s*(w*.5+.08),y,0),Vector3(.24,1.45,l*.91),GLAZING[d])
-                BATCH.add(details,at+Vector3(0,y,s*(l*.5+.08)),Vector3(w*.91,1.45,.24),GLAZING[d])
-        for s in [-1.,1.]:
-            for f in [-.34,0.,.34]:
-                BATCH.add(details,at+Vector3(s*(w*.50+.18),h*.51,f*l),Vector3(.40,h*.91,.52),tint.lightened(.16))
-                BATCH.add(details,at+Vector3(f*w,h*.51,s*(l*.50+.18)),Vector3(.55,h*.91,.4),tint.lightened(.16))
-            BATCH.add(details,at+Vector3(0,3.0,s*(l*.5+.38)),Vector3(w*.43,3.3,.85),GLAZING[d])
-            BATCH.add(lights,at+Vector3(0,5.1,s*(l*.5+.55)),Vector3(w*.49,.27,.34),trim.lightened(.20))
-            BATCH.add(lights,at+Vector3(s*(w*.50+.32),h-.9,0),Vector3(.25,.25,l*.90),trim.lightened(.16))
+        ART.facade(d,far,details,lights,at,w,h,l,tint,rng,i)
         if d==3 and c.y%2==0:
             for n in 3:
                 BATCH.add(details,at+Vector3((n-1)*4,1, l*.5+4),Vector3(3.5,2.0,5.4),trim.darkened(n*.12))
-    # Waterfront blocks have two independent quays, not one slab covering the canal.
     if c.x==4:
         for x in [PLAN.CANAL_L-5.5, PLAN.CANAL_R+5.5]:
             _walkway(far,details,lights,Vector2(x,center.y),Vector2(9,hi.y-lo.y),PLAN.COLORS[d])
+        ART.waterside(details,lights,center.y,lo.y,hi.y,c.y)
     else:
         _walkway(far,details,lights,center,hi-lo,PLAN.COLORS[d])
-    if c==Vector2i(2,3):
-        var landmark := Vector3(lo.x+9,0,lo.y+9)
-        BATCH.add(far,landmark+Vector3.UP*46,Vector3(8,92,8),Color("#a67fbc"))
-        BATCH.add(far,landmark+Vector3.UP*80,Vector3(18,6,18),Color("#ceb5dc"))
-        BATCH.add(lights,landmark+Vector3.UP*94,Vector3(2,5,2),Color("#f6b8ee"))
-        hulls.append([landmark+Vector3.UP*46,Vector3(8,92,8)])
+        ART.block_street(c,d,center,lo,hi,far,details,lights)
     return {"far":far,"detail":details,"light":lights,"hulls":hulls}
 
 static func _walkway(far: Array, details: Array, lights: Array, p: Vector2, size: Vector2, color: Color) -> void:

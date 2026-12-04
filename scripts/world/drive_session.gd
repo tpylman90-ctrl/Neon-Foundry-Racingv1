@@ -42,19 +42,22 @@ func _ready() -> void:
     _make_display()
     var env: Environment = $Environment.environment.duplicate()
     var sky_material := ProceduralSkyMaterial.new()
-    sky_material.sky_top_color = Color("#395f78")
-    sky_material.sky_horizon_color = Color("#b3c3b7")
+    sky_material.sky_top_color = Color("#384d70")
+    sky_material.sky_horizon_color = Color("#e0b7a1")
     sky_material.ground_horizon_color = Color("#758784")
     var sky := Sky.new()
     sky.sky_material = sky_material
     env.sky = sky
     env.background_mode = Environment.BG_SKY
     env.fog_enabled = true
-    env.fog_light_color = Color("#91a9ae")
-    env.fog_density = .002
-    env.ambient_light_color = Color("#c4d6db")
+    env.fog_light_color = Color("#a6a8bd")
+    env.fog_density = .00165
+    env.ambient_light_color = Color("#c4cfdf")
     $Environment.environment = env
-    $Sun.light_energy = 1.03
+    env.ambient_light_energy = .81
+    $Sun.rotation_degrees = Vector3(-28,-44,0)
+    $Sun.light_color = Color("#ffe2c0")
+    $Sun.light_energy = 1.10
     $Sun.directional_shadow_max_distance = 48.0
 
 func _make_craft() -> void:

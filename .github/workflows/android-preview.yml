@@ -1,7 +1,7 @@
-name: Android open-road preview
+name: Android city detail preview
 on:
   push:
-    branches: [main, 'preview/**']
+    branches: [main, preview/city-detail]
     paths:
       - '.github/workflows/android-preview.yml'
       - 'assets/**'
@@ -68,14 +68,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          sed -i 's/package\/signed=true/package\/signed=false/;s/districtprototype"/districtprototype.garagefix"/;s/version\/code=1/version\/code=4/;s/version\/name="1.0"/version\/name="1.0.3-open-road"/;s/Foundry District Drive"/Foundry District Drive Fix"/;s/,\*\.log"/,*.log,tests\/garage_touch_smoke.gd,tests\/city_network_smoke.gd"/' export_presets.cfg
-          apk="$PWD/build/Foundry-Open-Road-City-unsigned.apk"
+          sed -i 's/package\/signed=true/package\/signed=false/;s/districtprototype"/districtprototype.garagefix"/;s/version\/code=1/version\/code=5/;s/version\/name="1.0"/version\/name="1.0.4-city-detail"/;s/Foundry District Drive"/Foundry District Drive Fix"/;s/,\*\.log"/,*.log,tests\/garage_touch_smoke.gd,tests\/city_network_smoke.gd"/' export_presets.cfg
+          apk="$PWD/build/Foundry-City-Detail-unsigned.apk"
           godot --headless --export-release Android "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$apk" > build/apk-info.txt
           grep -F "package: name='com.neonfoundry.racing.districtprototype.garagefix'" build/apk-info.txt
           grep -Fx "native-code: 'arm64-v8a'" build/apk-info.txt
           git rev-parse HEAD > build/source-commit.txt
-          (cd build; sha256sum Foundry-Open-Road-City-unsigned.apk > apk-sha256.txt)
+          (cd build; sha256sum Foundry-City-Detail-unsigned.apk > apk-sha256.txt)
           cp garage-test.log city-test.log build/
       - uses: actions/upload-artifact@v4
         with:
