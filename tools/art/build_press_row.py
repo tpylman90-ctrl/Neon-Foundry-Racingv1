@@ -239,7 +239,7 @@ for s in (-1,1):
             for b in range(3):
                 box((s*(16+b*.84),.51+(.2 if b==2 else 0),z+.43*b),(.63,1.00,1.27),TEAL if b%2 else RUST)
     for i in range(11):
-        box((s*(1.35+i*.80),.051,44.0),( .30,.014,1.86),IVORY)
+        box((s*(1.35+i*.80),.016,44.0),( .30,.006,1.86),IVORY)
 for x,z in [(-12.7,72),(-12.7,88),(13.3,96),(13.3,125)]:
     box((x,.39,z),(1.82,.68,4.9),CON)
     box((x,.74,z),(1.59,.09,4.68),DARK)
@@ -251,14 +251,22 @@ def linear(v): return v/12.92 if v<.04045 else ((v+.055)/1.055)**2.4
 def rgb(h): return tuple(int(h[i:i+2],16)/255 for i in (1,3,5))
 def mat_texture(name,tint,kind,index):
     n=256
-    a,b=np.mgrid[0:n,0:n].astype(float); a*=math.tau/n; b*=math.tau/n
     ng=np.random.default_rng(900+index)
-    n1=np.sin(a*2+b*3)*.30+np.cos(a*5-b*6)*.22+np.sin(b*8+a*9)*.11
-    n2=ng.normal(0,.055,(n,n))
+    frequencies=np.fft.fftfreq(n)*n
+    fx,fy=np.meshgrid(frequencies,frequencies)
+    def field(hx,hy):
+        white=ng.standard_normal((n,n))
+        filt=np.exp(-.5*((fx/hx)**2+(fy/hy)**2))
+        value=np.fft.ifft2(np.fft.fft2(white)*filt).real
+        return (value-value.mean())/(value.std()+1e-8)
     if kind=="stone":
-        strength=np.clip(.93+n1*.41+n2+ .09*np.cos(b*2)*np.sin(a*2),.66,1.21)
+        strength=1.+field(3.6,4.3)*.071+field(11,14)*.038+field(41,43)*.020
+        strength+=ng.normal(0,.027,(n,n))
+        strength=np.clip(strength,.74,1.17)
     else:
-        strength=np.clip(.96+n1*.31+n2*.63+.065*np.cos(a*18)+.043*np.cos(b*7),.66,1.19)
+        strength=1.+field(3.2,2.5)*.052+field(17,4.2)*.027+field(44,39)*.017
+        strength+=ng.normal(0,.019,(n,n))
+        strength=np.clip(strength,.80,1.15)
     im=bpy.data.images.new(f"{name} tiling swatch",width=n,height=n,alpha=True)
     c=np.ones((n,n,4),dtype=np.float32)
     for k in range(3):
