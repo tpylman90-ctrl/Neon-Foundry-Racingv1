@@ -1,151 +1,276 @@
 extends Node3D
 
-const GARAGE_APRON_END := 10.70
-const WORLD_GROUND_END := 413.0
-const BOUNDARY := 165.0
-const PREFETCH := 105.0
-const EVICT_DISTANCE := 135.0
-const DISTRICTS := ["res://scenes/world/FoundryBlocks.tscn", "res://scenes/world/ViaductBlocks.tscn"]
+const PLAN := preload("res://scripts/world/city_layout.gd")
+const BATCH := preload("res://scripts/world/city_batch.gd")
+const BLOCK := preload("res://scripts/world/city_blocks.gd")
+const NEAR := 144.0
+const KEEP := 197.0
+const LOOKAHEAD := 1.6
+const ROAD := Color("#343e49")
+const MAIN_ROAD := Color("#3b4350")
+const GOLD := Color("#e3b36c")
+const WHITE := Color("#a9bac4")
+const RAIL := Color("#687f8a")
 
-var active: Array[Node3D] = [null, null]
-var pending := [false, false]
-var stream_failures := [false, false]
-var crossing_ready := false
+var roads: Array[Dictionary] = PLAN.edges()
+var block_data := {}
+var resident := {}
+var current := Vector2i(-1,-1)
 var crossings := 0
-var previous_district := 0
+var late_crossings := 0
+var crossing_ready := true
+var last_attach_ms := 0.0
+var peak_attach_ms := 0.0
+var static_body: StaticBody3D
+var ground_body: StaticBody3D
 
 func _ready() -> void:
-    _attach_district(0, load(DISTRICTS[0]) as PackedScene)
-    # The garage supplies both the surface and the collision up to the apron seam.
-    var ground_length := WORLD_GROUND_END - GARAGE_APRON_END
-    _solid("Ground", Vector3(34, -.30, GARAGE_APRON_END + ground_length / 2),
-        Vector3(270, .60, ground_length), Color("#485758"), true)
-    const LINK_END := 22.50
-    _solid("Apron link", Vector3(0, .015, (GARAGE_APRON_END + LINK_END) / 2),
-        Vector3(12, .03, LINK_END - GARAGE_APRON_END), Color("#303b42"))
-    _lane(0,22,368,true)
-    _lane(72,22,368,false)
-    for z in [22.0,368.0]:
-        _solid("Cross street",Vector3(36,.022,z),Vector3(84,.04,13),Color("#303a42"))
-        for x in range(9,65,7):
-            _solid("Cross street marking",Vector3(x,.046,z),Vector3(3,.02,.20),Color("#d29a57"))
-    for x in [-24.0,97.0]:
-        _solid("Practice boundary",Vector3(x,.65,195),Vector3(.9,1.3,361),Color("#55616b"),true)
-    for z in [13.0,382.0]:
-        if z == 13.0:
-            for x in [-17.0,54.0]:
-                _solid("End wall",Vector3(x,.65,z),Vector3(18 if x<0 else 94,1.3,1),Color("#55616b"),true)
+    static_body = StaticBody3D.new()
+    static_body.name = "CityBounds"
+    add_child(static_body)
+    ground_body = StaticBody3D.new()
+    ground_body.name = "CityGroundCollision"
+    add_child(ground_body)
+    _ground()
+    _streets()
+    _create_blocks()
+    _landmarks()
+    update_streaming(Vector3.ZERO,Vector3.ZERO)
+    if current in block_data and not resident.has(current):
+        _enable(current)
+
+func _bare_mesh(title: String, center: Vector3, dimensions: Vector3, color: Color) -> void:
+    var m := MeshInstance3D.new()
+    m.name = title
+    var b := BoxMesh.new()
+    b.size = dimensions
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = color
+    mat.roughness = .85
+    b.material = mat
+    m.mesh = b
+    m.position = center
+    m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(m)
+
+func _slab(title: String, west: float, east: float, near_z: float, far_z: float, tone: Color) -> void:
+    var at := Vector3((west+east)*.5,-.34,(near_z+far_z)*.5)
+    var size := Vector3(east-west,.50,far_z-near_z)
+    _bare_mesh(title,at,size,tone)
+    BATCH.solid(ground_body,at,size)
+
+func _ground() -> void:
+    _slab("Ground", -570.,PLAN.CANAL_L,PLAN.START.y,1140.,Color("#59686c"))
+    _slab("East bank",PLAN.CANAL_R,565.,PLAN.START.y,1140.,Color("#53656a"))
+    _bare_mesh("Apron link",Vector3(0,-.048,(PLAN.START.y+PLAN.Z[0]-PLAN.JUNCTION)*.5),
+        Vector3(11.,.106,PLAN.Z[0]-PLAN.JUNCTION-PLAN.START.y),ROAD)
+    _bare_mesh("Canal water",Vector3((PLAN.CANAL_R+PLAN.CANAL_L)*.5,-.38,575.),
+        Vector3(PLAN.CANAL_R-PLAN.CANAL_L,.075,1127.0),Color("#266279"))
+    var reflections: Array = []
+    for i in 112:
+        var x := lerpf(PLAN.CANAL_L+2,PLAN.CANAL_R-9,float((i*47)%101)/100.)
+        var z := 18.0+i*9.9
+        BATCH.add(reflections,Vector3(x,-.338,z),Vector3(3.2+float(i%7),.005,.16),Color("#53808e").darkened((i%4)*.08))
+    BATCH.build(self,reflections,"Canal highlights")
+
+func _span(parts: Array, a: Vector3, b: Vector3, w: float, thickness: float, c: Color) -> Basis:
+    var line := b-a
+    var z := line.normalized()
+    var x := Vector3.UP.cross(z).normalized()
+    var up := z.cross(x).normalized()
+    var basis := Basis(x,up,z)
+    BATCH.add(parts,(a+b)*.5,Vector3(w,thickness,line.length()),c,basis)
+    return basis
+
+func _road_span(paving: Array, paint: Array, rail: Array, a: Vector2, b: Vector2,
+        width: float, kind: String, h0: float = 0., h1: float = 0.) -> void:
+    var pa := Vector3(a.x,h0-.08,a.y)
+    var pb := Vector3(b.x,h1-.08,b.y)
+    var thickness := .18
+    var basis := _span(paving,pa,pb,width,thickness,MAIN_ROAD if kind=="boulevard" else ROAD)
+    if kind=="canal" or kind=="skyway":
+        BATCH.solid(ground_body,(pa+pb)*.5,Vector3(width,thickness,pa.distance_to(pb)),basis)
+        for side in [-1.,1.]:
+            var shift: Vector3 = basis.x*side*(width*.5-.35)
+            var from := pa+shift+Vector3.UP*.70
+            var to := pb+shift+Vector3.UP*.70
+            var rail_basis := _span(rail,from,to,.24,.38,RAIL)
+            BATCH.solid(static_body,(from+to)*.5,Vector3(.28,1.18,from.distance_to(to)),rail_basis)
+            for i in maxi(1,int(pa.distance_to(pb)/12)):
+                BATCH.add(rail,from.lerp(to,(i+.5)/maxi(1,int(pa.distance_to(pb)/12)))+Vector3.DOWN*.29,
+                    Vector3(.29,.79,.24),RAIL.darkened(.25))
+    var distance := pa.distance_to(pb)
+    if distance<3:
+        return
+    var top := Vector3.UP*.108
+    for side in [-1.,1.]:
+        var shift: Vector3 = basis.x*(width*.5-.75)*side
+        _span(paint,pa+top+shift,pb+top+shift,.14,.012,WHITE)
+    var marks := maxi(1,floori(distance/8.))
+    for i in marks:
+        var center := pa.lerp(pb,(float(i)+.5)/marks)+top
+        BATCH.add(paint,center,Vector3(.19,.012,minf(3.3,distance*.42)),GOLD,basis)
+
+func _streets() -> void:
+    var rails: Array = []
+    var junctions: Array = []
+    var crossings_paint: Array = []
+    for zi in PLAN.Z.size():
+        for xi in PLAN.X.size():
+            var p := Vector3(PLAN.X[xi],-.092,PLAN.Z[zi])
+            BATCH.add(junctions,p,Vector3(2.*PLAN.JUNCTION,.20,2.*PLAN.JUNCTION),MAIN_ROAD)
+            if zi in [0,3,6] and xi in [1,2,3,5]:
+                for stripe in range(7):
+                    BATCH.add(crossings_paint,p+Vector3((stripe-3)*1.33,.121,-8.8),Vector3(.55,.013,1.35),WHITE)
+    BATCH.build(self,junctions,"Shared intersections")
+    BATCH.build(self,crossings_paint,"Boulevard crossings")
+    # One draw batch per axis row, keeping large roads cullable in bands.
+    var asphalt := {}
+    var paint := {}
+    for e in roads:
+        if e.kind=="garage":
+            continue
+        var a: Vector2 = e.a
+        var b: Vector2 = e.b
+        var d := (b-a).normalized()
+        var key := ("street_z_" + str(a.y)) if absf(d.x)>.1 else ("street_x_" + str(a.x))
+        if not asphalt.has(key):
+            asphalt[key] = []
+            paint[key] = []
+        a += d*PLAN.JUNCTION
+        b -= d*PLAN.JUNCTION
+        if e.kind=="skyway":
+            var y_points: Array = [a.y,PLAN.SKYWAY_Z[1],PLAN.SKYWAY_Z[2],PLAN.SKYWAY_Z[3],PLAN.SKYWAY_Z[4],b.y]
+            for i in range(y_points.size()-1):
+                var s0 := Vector2(a.x,y_points[i])
+                var s1 := Vector2(a.x,y_points[i+1])
+                _road_span(asphalt[key],paint[key],rails,s0,s1,e.width,e.kind,PLAN.elevation(s0),PLAN.elevation(s1))
         else:
-            _solid("End wall",Vector3(36,.65,z),Vector3(122,1.3,1),Color("#55616b"),true)
-    for i in range(22):
-        var height := float(16+(i*19)%44)
-        var x := float(-109 if i%2==0 else 143)
-        _solid("Distant skyline",Vector3(x,height/2,20+float(i/2)*38),Vector3(15+(i*9)%12,height,16),Color("#586873"))
-    _sign("FOUNDRY",Vector3(-7,2.35,28))
-    _sign("VIADUCT",Vector3(-7,2.35,BOUNDARY+8))
-    _sign("←  RETURN",Vector3(10,2.35,362))
-    _sign("←  GARAGE",Vector3(65,2.35,20), PI)
+            _road_span(asphalt[key],paint[key],rails,a,b,e.width,e.kind)
+    for key in asphalt:
+        BATCH.build(self,asphalt[key],"Pavement_"+key)
+        BATCH.build(self,paint[key],"Paint_"+key)
+    var banks: Array = []
+    for i in PLAN.Z.size()-1:
+        var a: float = PLAN.Z[i]+PLAN.JUNCTION
+        var b: float = PLAN.Z[i+1]-PLAN.JUNCTION
+        for x in [PLAN.CANAL_L-.26, PLAN.CANAL_R+.26]:
+            var p := Vector3(x,.45,(a+b)*.5)
+            BATCH.add(banks,p,Vector3(.28,.9,b-a),RAIL)
+            BATCH.solid(static_body,p,Vector3(.3,1.25,b-a))
+    BATCH.build(self,rails,"Bridge and skyway safety rails")
+    for skipped in PLAN.H_CUT:
+        if skipped.x==4:
+            for x in [PLAN.CANAL_L-.26, PLAN.CANAL_R+.26]:
+                var at := Vector3(x,.45,PLAN.Z[skipped.y])
+                var size := Vector3(.30,1.22,PLAN.JUNCTION*2.0+.2)
+                BATCH.add(banks,at,size,RAIL)
+                BATCH.solid(static_body,at,size)
+    BATCH.build(self,banks,"Canal bank barriers")
+    var boundary: Array = []
+    var edges := [
+        [Vector3(-555,.52,569),Vector3(.75,1.22,1115)],
+        [Vector3(550,.52,569),Vector3(.75,1.22,1115)],
+        [Vector3(-286,.52,13.7),Vector3(540,1.22,.65)],
+        [Vector3(284,.52,13.7),Vector3(536,1.22,.65)],
+        [Vector3(-2.5,.52,1125),Vector3(1105,1.22,.65)],
+    ]
+    for e in edges:
+        BATCH.add(boundary,e[0],e[1],RAIL.darkened(.25))
+        BATCH.solid(static_body,e[0],e[1])
+    BATCH.build(self,boundary,"City edge barriers")
+
+func _create_blocks() -> void:
+    for z in range(PLAN.Z.size()-1):
+        for x in range(PLAN.X.size()-1):
+            var c := Vector2i(x,z)
+            var data: Dictionary = BLOCK.profile(c)
+            BATCH.build(self,data.far,"Skyline_%s_%s"%[x,z])
+            if not data.hulls.is_empty():
+                var buildings := StaticBody3D.new()
+                buildings.name = "BuildingCollision_%s_%s"%[x,z]
+                add_child(buildings)
+                for bounds in data.hulls:
+                    BATCH.solid(buildings,bounds[0],bounds[1])
+            block_data[c] = {"detail":data.detail,"light":data.light}
+
+func _enable(c: Vector2i) -> void:
+    if resident.has(c):
+        return
+    var begin := Time.get_ticks_usec()
+    var parent := Node3D.new()
+    parent.name = "Detail_%s_%s"%[c.x,c.y]
+    add_child(parent)
+    BATCH.build(parent,block_data[c].detail,"Street facade")
+    BATCH.build(parent,block_data[c].light,"Signs and markers",true)
+    resident[c] = parent
+    last_attach_ms = (Time.get_ticks_usec()-begin)/1000.0
+    peak_attach_ms = maxf(peak_attach_ms,last_attach_ms)
+
+func update_streaming(pos: Vector3, speed: Vector3) -> void:
+    var point := Vector2(pos.x,pos.z)
+    var ahead := point+Vector2(speed.x,speed.z)*LOOKAHEAD
+    var next := PLAN.cell_for(point)
+    if next != current:
+        if current.x>=0:
+            crossings += 1
+            crossing_ready = resident.has(next)
+            if not crossing_ready:
+                late_crossings += 1
+        current = next
+    var best := Vector2i(-1,-1)
+    var best_score := INF
+    var evict := Vector2i(-1,-1)
+    var farthest := 0.0
+    for key in block_data:
+        var c: Vector2i = key
+        var actual: float = PLAN.cell_distance(point,c)
+        var projected: float = PLAN.cell_distance(ahead,c)
+        if resident.has(c):
+            if minf(actual,projected)>KEEP and actual>farthest:
+                farthest = actual
+                evict = c
+        elif actual<=NEAR or projected<=NEAR:
+            var score := minf(actual,projected)*3.0+PLAN.cell_center(c).distance_to(ahead)*.13
+            if c==current:
+                score = -1.0
+            if score<best_score:
+                best_score = score
+                best = c
+    if evict.x>=0:
+        resident[evict].queue_free()
+        resident.erase(evict)
+    if best.x>=0:
+        _enable(best)
 
 func elevation(p: Vector3) -> float:
-    if absf(p.x)>7.2:
-        return 0.0
-    if p.z<73.0 or p.z>305.0:
-        return 0.0
-    if p.z<142.0:
-        return (p.z-73.0)*11.0/69.0
-    if p.z>236.0:
-        return (305.0-p.z)*11.0/69.0
-    return 11.0
+    return PLAN.elevation(Vector2(p.x,p.z))
 
-func update_streaming(position_z: float) -> void:
-    var current := 0 if position_z<BOUNDARY else 1
-    if current != previous_district:
-        crossings += 1
-        crossing_ready = is_instance_valid(active[current])
-        previous_district = current
-    for i in range(2):
-        var distance := (BOUNDARY-position_z) if i==1 else (position_z-BOUNDARY)
-        if distance <= PREFETCH and not is_instance_valid(active[i]) and not pending[i] and not stream_failures[i]:
-            pending[i] = ResourceLoader.load_threaded_request(DISTRICTS[i]) == OK
-            stream_failures[i] = not pending[i]
-        if pending[i]:
-            var state := ResourceLoader.load_threaded_get_status(DISTRICTS[i])
-            if state == ResourceLoader.THREAD_LOAD_LOADED:
-                pending[i] = false
-                _attach_district(i,ResourceLoader.load_threaded_get(DISTRICTS[i]) as PackedScene)
-            elif state == ResourceLoader.THREAD_LOAD_FAILED or state == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-                pending[i] = false
-                stream_failures[i] = true
-        if distance > EVICT_DISTANCE and is_instance_valid(active[i]):
-            active[i].queue_free()
-            active[i] = null
+func district(p: Vector3) -> String:
+    return PLAN.LABELS[PLAN.district(Vector2(p.x,p.z))]
 
-func _attach_district(index: int, packed: PackedScene) -> void:
-    if packed != null:
-        active[index] = packed.instantiate() as Node3D
-        add_child(active[index])
+func _sign(line: String, p: Vector3, color: Color, yaw: float = 0.) -> void:
+    var signboard: Array = []
+    var b := Basis(Vector3.UP,yaw)
+    for x in [-3.2,3.2]:
+        BATCH.add(signboard,p+b.x*x+Vector3.UP*1.8,Vector3(.15,3.6,.15),Color("#303942"),b)
+    BATCH.add(signboard,p+Vector3.UP*3.45,Vector3(6.70,1.13,.14),Color("#182732"),b)
+    BATCH.build(self,signboard,"Street sign")
+    for s in [-1,1]:
+        var label := Label3D.new()
+        label.text = line
+        label.font_size = 76
+        label.pixel_size = .011
+        label.outline_size = 3
+        label.modulate = color
+        label.position = p+Vector3.UP*3.47+b.z*.09*s
+        label.rotation.y = yaw if s==1 else yaw+PI
+        add_child(label)
 
-func _lane(x: float, start: float, end: float, raised: bool) -> void:
-    var cuts := [start,73.0,142.0,236.0,305.0,end] if raised else [start,end]
-    for i in range(cuts.size()-1):
-        var a := Vector3(x,.025,cuts[i])
-        var b := Vector3(x,.025,cuts[i+1])
-        a.y += elevation(a)
-        b.y += elevation(b)
-        _span("Road deck",a,b,14,.12,Color("#303a42"))
-        if raised and i in [1,2,3]:
-            for side in [-1.0,1.0]:
-                var offset := Vector3(side*7.0,.29,0)
-                _span("Viaduct edge",a+offset,b+offset,.22,.64,Color("#b48454"))
-    for z in range(int(start)+6,int(end)-2,8):
-        var a := Vector3(x,.11,z)
-        var b := Vector3(x,.11,z+3)
-        a.y += elevation(a)
-        b.y += elevation(b)
-        _span("Center stripe",a,b,.22,.018,Color("#d3a766"))
-    if raised:
-        for z in range(105,281,22):
-            var h := elevation(Vector3(x,0,z))
-            _solid("Viaduct support",Vector3(x,h/2,z),Vector3(2.6,h+.05,1.5),Color("#677579"))
-
-func _span(label: String, a: Vector3, b: Vector3, width: float, height: float, color: Color) -> void:
-    var mesh := _solid(label,(a+b)/2,Vector3(width,height,a.distance_to(b)),color)
-    mesh.look_at(b,Vector3.UP)
-
-var materials: Dictionary = {}
-func _solid(label: String, center: Vector3, size: Vector3, color: Color, collision := false) -> MeshInstance3D:
-    var mesh := MeshInstance3D.new()
-    mesh.name = label
-    var box := BoxMesh.new()
-    box.size = size
-    mesh.mesh = box
-    if not materials.has(color):
-        var mat := StandardMaterial3D.new()
-        mat.albedo_color = color
-        mat.roughness = .92
-        materials[color] = mat
-    mesh.material_override = materials[color]
-    mesh.position = center
-    mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    add_child(mesh)
-    if collision:
-        var body := StaticBody3D.new()
-        var shape := CollisionShape3D.new()
-        var bounds := BoxShape3D.new()
-        bounds.size = size
-        shape.shape = bounds
-        body.add_child(shape)
-        mesh.add_child(body)
-    return mesh
-
-func _sign(title: String, at: Vector3, yaw := 0.0) -> void:
-    _solid("Route sign backing",at,Vector3(3.4,1.2,.12),Color("#172a32"))
-    _solid("Route sign pole",at-Vector3(0,1.4,0),Vector3(.12,2.8,.12),Color("#7a858b"))
-    var text := Label3D.new()
-    text.text = title
-    text.font_size = 46
-    text.pixel_size = .012
-    text.modulate = Color("#eab264")
-    text.position = at+Vector3(0,0,-.074 if yaw==0.0 else .074)
-    text.rotation.y = PI+yaw
-    add_child(text)
+func _landmarks() -> void:
+    _sign("FOUNDRY 01",Vector3(-13.5,0,39),PLAN.COLORS[0].lightened(.35))
+    _sign("NEON EXCHANGE",Vector3(14,0,356),PLAN.COLORS[2].lightened(.28))
+    _sign("SKYWAY",Vector3(-367,0,365),PLAN.COLORS[4].lightened(.26))
+    _sign("CANALWORKS",Vector3(218,0,552),PLAN.COLORS[3].lightened(.30),PI*.5)
+    _sign("MERIDIAN GARDENS",Vector3(-372,0,182),PLAN.COLORS[1].lightened(.35))
+    _sign("SKYLINE HEIGHTS",Vector3(-151,0,749),PLAN.COLORS[4].lightened(.35))

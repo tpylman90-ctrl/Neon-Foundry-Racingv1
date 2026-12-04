@@ -1,6 +1,7 @@
 extends Node3D
 
 const MAP := preload("res://scripts/world/practice_world.gd")
+const MINIMAP := preload("res://scripts/world/city_minimap.gd")
 const STARTER_VISUAL := preload("res://assets/craft/Yardbird_01.glb")
 const PARK := Vector3(0,.65,-.46)
 const EXIT := Vector3(-1.45,.89,1.20)
@@ -20,6 +21,8 @@ var view: Button
 var throttle_pad: Button
 var brake_pad: Button
 var steer_pad: Button
+var return_button: Button
+var minimap: Control
 var driving := false
 var near_craft := false
 var throttle_finger := -1
@@ -28,10 +31,8 @@ var steer_finger := -1
 var steer_start := 0.0
 var touch_steer := 0.0
 var speed := 0.0
-var frame_peak := 0.0
-var crossing_peak := 0.0
 var display_timer := 0.0
-var skyline := false
+
 
 func _ready() -> void:
     world = MAP.new()
@@ -95,6 +96,19 @@ func _make_display() -> void:
     action.pressed.connect(_interact)
     view = _button("Camera",Vector2(2,12),Vector2(132,50))
     view.pressed.connect(_switch_camera)
+    return_button = _button("Return to Garage",Vector2(2,212),Vector2(218,42))
+    return_button.pressed.connect(_return_to_garage)
+    minimap = MINIMAP.new()
+    minimap.anchor_left = 1
+    minimap.anchor_right = 1
+    minimap.offset_left = -249
+    minimap.offset_right = -25
+    # Leave the existing right-side throttle and brake areas unobstructed.
+    minimap.offset_top = 65
+    minimap.offset_bottom = 245
+    return_button.offset_top = 253
+    return_button.offset_bottom = 294
+    display.add_child(minimap)
     steer_pad = _button("Drag to steer",Vector2(0,-112),Vector2(180,73))
     brake_pad = _button("Brake / Reverse",Vector2(2,-185),Vector2(182,68))
     throttle_pad = _button("Throttle",Vector2(2,-271),Vector2(182,72))
@@ -102,6 +116,7 @@ func _make_display() -> void:
         # ScreenTouch handles these buttons. Ignore its emulated mouse events.
         action.mouse_filter = Control.MOUSE_FILTER_IGNORE
         view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        return_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
     for pad in [steer_pad,brake_pad,throttle_pad]:
         pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _set_drive_ui(false)
@@ -133,6 +148,8 @@ func _input(event: InputEvent) -> void:
             _interact()
         if event.physical_keycode == KEY_C and driving:
             _switch_camera()
+        if event.physical_keycode == KEY_R and driving:
+            _return_to_garage()
     if not walk_controls.touch_mode or not (event is InputEventScreenTouch or event is InputEventScreenDrag):
         return
     if event is InputEventScreenTouch:
@@ -141,6 +158,8 @@ func _input(event: InputEvent) -> void:
                 _interact()
             elif driving and view.get_global_rect().has_point(event.position):
                 _switch_camera()
+            elif driving and return_button.visible and return_button.get_global_rect().has_point(event.position):
+                _return_to_garage()
             elif driving and throttle_finger == -1 and throttle_pad.get_global_rect().has_point(event.position):
                 throttle_finger = event.index
             elif driving and brake_finger == -1 and brake_pad.get_global_rect().has_point(event.position):
@@ -217,8 +236,24 @@ func _set_drive_ui(enabled: bool) -> void:
     action.offset_bottom = action.offset_top + 59
     action.visible = not enabled and player.position.distance_to(craft.position) < 2.65
     metrics.visible = enabled
+    minimap.visible = enabled
+    return_button.visible = enabled
     if not enabled:
         message.text = ""
+
+func _return_to_garage() -> void:
+    if not driving:
+        return
+    # Recovery returns the same vehicle to the cradle without scene reload.
+    craft.position = PARK
+    craft.rotation.y = PI
+    craft.velocity = Vector3.ZERO
+    speed = 0.
+    throttle_finger = -1
+    brake_finger = -1
+    steer_finger = -1
+    touch_steer = 0.
+    action.visible = true
 
 func _notification(what: int) -> void:
     if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -232,13 +267,13 @@ func _physics_process(delta: float) -> void:
         near_craft = player.position.distance_to(craft.position)<2.65
         action.visible = near_craft
         message.text = "" if near_craft else "Approach the craft to board"
-        world.update_streaming(player.position.z)
+        world.update_streaming(player.position,Vector3.ZERO)
         return
 
     var throttle := throttle_finger>=0 or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
     var brake := brake_finger>=0 or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)
     var steer := touch_steer+float(Input.is_physical_key_pressed(KEY_D))+float(Input.is_physical_key_pressed(KEY_RIGHT))-float(Input.is_physical_key_pressed(KEY_A))-float(Input.is_physical_key_pressed(KEY_LEFT))
-    var speed_limit := 10.0 if craft.position.z<16 else TOP_SPEED
+    var speed_limit := 10.0 if craft.position.z<17 and absf(craft.position.x)<10 else TOP_SPEED
     if brake:
         speed = move_toward(speed,-7.0,(28.0 if speed>0.0 else 6.5)*delta)
     elif throttle:
@@ -254,33 +289,21 @@ func _physics_process(delta: float) -> void:
     craft.velocity = -craft.basis.z*speed
     if craft.move_and_slide():
         speed *= -.17
-    world.update_streaming(craft.position.z)
-    skyline = skyline or target_elevation > 9.0
+    world.update_streaming(craft.position, -craft.basis.z*speed)
     action.visible = _can_park()
     if action.visible:
-        message.text = ""
-    elif craft.position.z<13:
-        message.text = "Drive out through the open bay"
-    elif craft.position.z<73 and craft.position.x<30:
-        message.text = "Follow the gold centerline to the viaduct"
-    elif craft.position.z>326 and craft.position.x<45:
-        message.text = "Turn left at the far cross street"
-    elif craft.position.x>45:
-        message.text = "Return on the parallel road. Turn toward the garage at the near cross street."
+        message.text = "Free Drive · explore any road"
+    elif craft.position.z < 17.:
+        message.text = "Exit the garage and choose your route"
     else:
         message.text = ""
 
 func _process(delta: float) -> void:
     if not driving:
         return
-    var ms := delta*1000.0
-    frame_peak = maxf(frame_peak,ms)
-    if absf(craft.position.z-MAP.BOUNDARY)<20:
-        crossing_peak = maxf(crossing_peak,ms)
     display_timer += delta
-    if display_timer >= .3:
+    if display_timer >= .18:
         display_timer = 0.0
-        var district := "FOUNDRY BLOCKS" if craft.position.z<MAP.BOUNDARY else "VIADUCT DISTRICT"
-        var crossing := " —" if world.crossings==0 else (" ready" if world.crossing_ready else " late")
-        metrics.text = "%s   ·   %d km/h   ·   %d FPS   ·   crossing %s   ·   peak %.0f ms"%[
-            district,roundi(absf(speed)*3.6),Engine.get_frames_per_second(),crossing,crossing_peak]
+        minimap.set_vehicle(craft.position,-craft.basis.z)
+        metrics.text = "%s   ·   %d km/h   ·   %d FPS"%[
+            world.district(craft.position),roundi(absf(speed)*3.6),Engine.get_frames_per_second()]

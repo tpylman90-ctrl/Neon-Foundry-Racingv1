@@ -1,7 +1,7 @@
 name: Android garage preview
 on:
   push:
-    branches: [main, preview/yardbird-01]
+    branches: [main, preview/yardbird-01, preview/open-road-city]
     paths:
       - '.github/workflows/android-preview.yml'
       - 'assets/**'
@@ -61,20 +61,22 @@ jobs:
           godot --headless --editor --import
           timeout 30 godot --headless --script res://tests/garage_touch_smoke.gd -- --touch-preview | tee garage-test.log
           grep -Fx 'GARAGE_TOUCH_SMOKE: PASS' garage-test.log
+          timeout 45 godot --headless --script res://tests/city_network_smoke.gd | tee city-test.log
+          grep -F 'CITY_NETWORK_SMOKE: PASS' city-test.log
       - name: Export ARM64 side-by-side preview for signing
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build
-          sed -i 's/package\/signed=true/package\/signed=false/;s/districtprototype"/districtprototype.garagefix"/;s/version\/code=1/version\/code=3/;s/version\/name="1.0"/version\/name="1.0.2-yardbird"/;s/Foundry District Drive"/Foundry District Drive Fix"/;s/,\*\.log"/,*.log,tests\/garage_touch_smoke.gd"/' export_presets.cfg
-          apk="$PWD/build/Foundry-District-Drive-Yardbird-unsigned.apk"
+          sed -i 's/package\/signed=true/package\/signed=false/;s/districtprototype"/districtprototype.garagefix"/;s/version\/code=1/version\/code=4/;s/version\/name="1.0"/version\/name="1.0.3-open-road"/;s/Foundry District Drive"/Foundry District Drive Fix"/;s/,\*\.log"/,*.log,tests\/garage_touch_smoke.gd,tests\/city_network_smoke.gd"/' export_presets.cfg
+          apk="$PWD/build/Foundry-Open-Road-City-unsigned.apk"
           godot --headless --export-release Android "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$apk" > build/apk-info.txt
           grep -F "package: name='com.neonfoundry.racing.districtprototype.garagefix'" build/apk-info.txt
           grep -Fx "native-code: 'arm64-v8a'" build/apk-info.txt
           git rev-parse HEAD > build/source-commit.txt
-          (cd build; sha256sum Foundry-District-Drive-Yardbird-unsigned.apk > apk-sha256.txt)
-          cp garage-test.log build/
+          (cd build; sha256sum Foundry-Open-Road-City-unsigned.apk > apk-sha256.txt)
+          cp garage-test.log city-test.log build/
       - uses: actions/upload-artifact@v4
         with:
           name: Foundry-District-Drive-Android-${{ github.sha }}

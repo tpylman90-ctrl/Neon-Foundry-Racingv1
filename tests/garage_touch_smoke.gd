@@ -70,6 +70,23 @@ func run() -> void:
     ok = check(garage.driving and garage.cockpit.current, "One touch boards and stays in the cockpit") and ok
     tap(garage.view.get_global_rect().get_center())
     ok = check(garage.chase.current, "Camera button switches to chase") and ok
+    var throttle := InputEventScreenTouch.new()
+    throttle.index = 2
+    throttle.pressed = true
+    throttle.position = garage.throttle_pad.get_global_rect().get_center()
+    root.push_input(throttle, true)
+    for i in range(200):
+        await physics_frame
+    var release := InputEventScreenTouch.new()
+    release.index = 2
+    release.position = throttle.position
+    root.push_input(release, true)
+    ok = check(garage.craft.position.z > 17.5, "Touch throttle drives from the garage to the first junction") and ok
+    ok = check(garage.minimap.visible and garage.return_button.visible, "Free Drive shows navigation and recovery") and ok
+    tap(garage.return_button.get_global_rect().get_center())
+    await physics_frame
+    await process_frame
+    ok = check(garage.craft.position.z < 1.0 and garage.driving and is_zero_approx(garage.speed), "Return to Garage restores the cradle") and ok
     tap(garage.action.get_global_rect().get_center())
     await physics_frame
     await process_frame
