@@ -59,6 +59,7 @@ func _bare_mesh(title: String, center: Vector3, dimensions: Vector3, color: Colo
         var material := ShaderMaterial.new()
         material.shader = shader
         if shader == ROAD_SHADER:
+            material.set_shader_parameter("scan_asphalt",BATCH.ASPHALT_SCAN)
             material.set_shader_parameter("surface_pack",BATCH.SURFACE)
             material.set_shader_parameter("dusk_road_field",BATCH.DUSK_FIELD)
             apron_shader = material
@@ -77,7 +78,9 @@ func _bare_mesh(title: String, center: Vector3, dimensions: Vector3, color: Colo
 func _slab(title: String, west: float, east: float, near_z: float, far_z: float, tone: Color) -> void:
     var at := Vector3((west+east)*.5,-.34,(near_z+far_z)*.5)
     var size := Vector3(east-west,.50,far_z-near_z)
-    _bare_mesh(title,at,size,tone)
+    var bed: Array = []
+    BATCH.add(bed,at,size,tone)
+    BATCH.build(self,bed,title,false,"ground")
     BATCH.solid(ground_body,at,size)
 
 func _ground() -> void:
@@ -181,7 +184,7 @@ func _streets() -> void:
             var p := Vector3(x,.45,(a+b)*.5)
             BATCH.add(banks,p,Vector3(.28,.9,b-a),RAIL)
             BATCH.solid(static_body,p,Vector3(.3,1.25,b-a))
-    BATCH.build(self,rails,"Bridge and skyway safety rails")
+    BATCH.build(self,rails,"Bridge and skyway safety rails",false,"metal")
     for skipped in PLAN.H_CUT:
         if skipped.x==4:
             for x in [PLAN.CANAL_L-.26, PLAN.CANAL_R+.26]:
@@ -189,7 +192,7 @@ func _streets() -> void:
                 var size := Vector3(.30,1.22,PLAN.JUNCTION*2.0+.2)
                 BATCH.add(banks,at,size,RAIL)
                 BATCH.solid(static_body,at,size)
-    BATCH.build(self,banks,"Canal bank barriers")
+    BATCH.build(self,banks,"Canal bank barriers",false,"cast")
     var boundary: Array = []
     var edges := [
         [Vector3(-555,.52,569),Vector3(.75,1.22,1115)],
@@ -201,7 +204,7 @@ func _streets() -> void:
     for e in edges:
         BATCH.add(boundary,e[0],e[1],RAIL.darkened(.25))
         BATCH.solid(static_body,e[0],e[1])
-    BATCH.build(self,boundary,"City edge barriers")
+    BATCH.build(self,boundary,"City edge barriers",false,"cast")
 
 func _create_blocks() -> void:
     for z in range(PLAN.Z.size()-1):
@@ -219,14 +222,16 @@ func _create_blocks() -> void:
             data.detail = data.detail.filter(func(item): return SHOPS.outside_shops(item[0].origin))
             data.light = data.light.filter(func(item): return SHOPS.outside_shops(item[0].origin))
             data.hulls = data.hulls.filter(func(item): return SHOPS.outside_shops(item[0],item[1].x*.5,item[1].z*.5))
-            BATCH.build(self,data.far,"Skyline_%s_%s"%[x,z],false,"stone")
+            var finish: String = BATCH.PALETTES[PLAN.district(PLAN.cell_center(c))]
+            BATCH.build(self,data.far,"Skyline_%s_%s"%[x,z],false,finish)
+            BATCH.build(self,data.turf,"Planted ground_%s_%s"%[x,z],false,"grass")
             if not data.hulls.is_empty():
                 var buildings := StaticBody3D.new()
                 buildings.name = "BuildingCollision_%s_%s"%[x,z]
                 add_child(buildings)
                 for bounds in data.hulls:
                     BATCH.solid(buildings,bounds[0],bounds[1])
-            block_data[c] = {"detail":data.detail,"light":data.light}
+            block_data[c] = {"detail":data.detail,"light":data.light,"finish":finish}
 
 func _enable(c: Vector2i) -> void:
     if resident.has(c):
@@ -235,7 +240,7 @@ func _enable(c: Vector2i) -> void:
     var parent := Node3D.new()
     parent.name = "Detail_%s_%s"%[c.x,c.y]
     add_child(parent)
-    BATCH.build(parent,block_data[c].detail,"Street facade",false,"stone")
+    BATCH.build(parent,block_data[c].detail,"Street facade",false,block_data[c].finish)
     BATCH.build(parent,block_data[c].light,"Signs and markers",true)
     resident[c] = parent
     last_attach_ms = (Time.get_ticks_usec()-begin)/1000.0

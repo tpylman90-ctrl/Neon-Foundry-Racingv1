@@ -53,7 +53,8 @@ func build(id: String) -> void:
         "paint": _prism(accent)
         "decor": _bay(accent)
     DRESS.interior(self,kind,accent)
-    B.build(self,detail,"Room architecture",false,"stone")
+    var finish: String={"craft":"shop_cast","upgrade":"shop_metal","paint":"shop_smooth","decor":"shop_block"}[kind]
+    B.build(self,detail,"Room architecture",false,finish)
     B.build(self,glow,"Architectural lighting",true)
 
 func _size(p: Vector3, s: Vector3, c: Color) -> void:

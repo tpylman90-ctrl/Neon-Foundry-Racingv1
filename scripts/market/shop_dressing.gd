@@ -120,7 +120,8 @@ static func interior(r: Node3D, id: String, accent: Color) -> void:
             prop(r,"lamp",Vector3(3.48,0,2.98),-.52,Vector3(.70,1.67,.68))
             prop(r,"decor",Vector3(-5.57,0,-.72),PI*.5,Vector3(1.17,.99,.80))
             r._text("MATERIAL DRAWERS",Vector3(-6.44,1.87,-.79),WHITE,.24,PI*.5)
-            r._text("01 / AFTER HOURS",Vector3(2.17,2.64,1.97),GOLD,.28)
+            box(b,6.37,2.48,2.51,.15,.52,2.40,BLACK)
+            r._text("01 / AFTER HOURS",Vector3(6.278,2.48,2.51),GOLD,.22,-PI*.5)
             # Warm, stepped walnut baffles only over the display vignette.
             for i in range(12):
                 box(b,.29+i*.34,3.90,1.66,.092,.30+float(i%3)*.13,4.07,OAK.darkened(.18))

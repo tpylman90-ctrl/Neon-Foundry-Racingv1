@@ -85,6 +85,30 @@ func run() -> void:
                 return
             game._close_market()
         game._exit_market()
+    var route: Array = [
+        ["City_1_Foundry_Press_Row",Vector3(-3.35,2.0,79.),Vector3(2.0,1.0,153.),false],
+        ["City_2_Meridian_Gardens",Vector3(-346.,5.6,251.),Vector3(-294.,1.3,277.),false],
+        ["City_3_Neon_Exchange",Vector3(3.1,2.1,301.),Vector3(-12.,1.2,346.),true],
+        ["City_4_Canalworks",Vector3(247.,4.5,537.),Vector3(292.,1.1,547.),false],
+        ["City_5_Skyline_Heights",Vector3(-7.4,3.6,841.),Vector3(31.,4.5,902.),false],
+        ["City_6_Meridian_Skyway",Vector3(-352.,16.1,437.),Vector3(-357.,12.9,515.),false],
+    ]
+    for point in route:
+        var where: Vector3=point[1]
+        game.player.position=where+Vector3.DOWN*.5
+        game.craft.position=where+Vector3(0,-1.,4.)
+        game._set_look(point[3])
+        game.display.hide()
+        game.walk_controls.hide()
+        photos.position=where
+        photos.look_at(point[2])
+        photos.make_current()
+        for i in 16:
+            game.world.update_streaming(where,Vector3.ZERO)
+            await RenderingServer.frame_post_draw
+        if not await snap(out,point[0]):
+            quit(8)
+            return
     DirAccess.remove_absolute(ProjectSettings.globalize_path(save))
-    print("INTERIOR_VIEWPORT: 13 engine frames")
+    print("INTERIOR_VIEWPORT: 19 engine frames")
     quit()

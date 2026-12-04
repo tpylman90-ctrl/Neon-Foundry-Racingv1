@@ -22,6 +22,7 @@ static func profile(c: Vector2i) -> Dictionary:
             for ox in range(2):
                 lots.append(Rect2(lo+Vector2(ox,oz)*half+Vector2(6,6),half-Vector2(12,12)))
     var far: Array = []
+    var turf: Array = []
     var details: Array = []
     var lights: Array = []
     var hulls: Array[Array] = []
@@ -29,7 +30,7 @@ static func profile(c: Vector2i) -> Dictionary:
         var lot := lots[i]
         var pos := lot.get_center()
         if d==1 and (i==1 or (i==2 and c.y%2==0)):
-            _park(far,details,pos,lot.size)
+            _park(far,turf,details,pos,lot.size)
             continue
         var w := lot.size.x*rng.randf_range(.52,.88)
         var l := lot.size.y*rng.randf_range(.48,.78)
@@ -59,7 +60,7 @@ static func profile(c: Vector2i) -> Dictionary:
     else:
         _walkway(far,details,lights,center,hi-lo,PLAN.COLORS[d])
         ART.block_street(c,d,center,lo,hi,far,details,lights)
-    return {"far":far,"detail":details,"light":lights,"hulls":hulls}
+    return {"far":far,"detail":details,"light":lights,"hulls":hulls,"turf":turf}
 
 static func _walkway(far: Array, details: Array, lights: Array, p: Vector2, size: Vector2, color: Color) -> void:
     var at := Vector3(p.x,0,p.y)
@@ -70,9 +71,9 @@ static func _walkway(far: Array, details: Array, lights: Array, p: Vector2, size
             BATCH.add(details,post+Vector3.UP*2.3,Vector3(.15,4.6,.15),Color("#242e36"))
             BATCH.add(lights,post+Vector3.UP*4.6,Vector3(1.2,.13,.27),color.lightened(.46))
 
-static func _park(far: Array, details: Array, p: Vector2, size: Vector2) -> void:
+static func _park(far: Array, turf: Array, details: Array, p: Vector2, size: Vector2) -> void:
     var at := Vector3(p.x,.055,p.y)
-    BATCH.add(far,at,Vector3(size.x*.91,.2,size.y*.84),Color("#4f7457"))
+    BATCH.add(turf,at,Vector3(size.x*.91,.2,size.y*.84),Color("#4f7457"))
     BATCH.add(far,at+Vector3.UP*.12,Vector3(3.8,.1,size.y*.73),Color("#a9a695"))
     for sx in [-1.,1.]:
         for sz in [-1.,0.,1.]:

@@ -1,7 +1,7 @@
-name: Foundry Shop Detail preview
+name: Foundry City Materials preview
 on:
   push:
-    branches: [main, preview/shop-detail]
+    branches: [main, preview/city-materials]
     paths:
       - '.github/workflows/android-preview.yml'
       - 'assets/**'
@@ -70,14 +70,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          sed -i 's/package\/signed=true/package\/signed=false/;s/districtprototype"/districtprototype.garagefix"/;s/version\/code=1/version\/code=10/;s/version\/name="1.0"/version\/name="1.0.9-shop-detail"/;s/Foundry District Drive"/Foundry District Drive Fix"/;s/,\*\.log"/,*.log,tests\/garage_touch_smoke.gd,tests\/city_network_smoke.gd,tests\/press_row_capture.gd,tests\/dusk_ab_capture.gd,tests\/market_smoke.gd,tests\/market_capture.gd,tests\/interior_capture.gd"/' export_presets.cfg
-          apk="$PWD/build/Foundry-Shop-Detail-unsigned.apk"
+          sed -i 's/package\/signed=true/package\/signed=false/;s/districtprototype"/districtprototype.garagefix"/;s/version\/code=1/version\/code=11/;s/version\/name="1.0"/version\/name="1.0.10-city-materials"/;s/Foundry District Drive"/Foundry District Drive Fix"/;s/,\*\.log"/,*.log,tests\/garage_touch_smoke.gd,tests\/city_network_smoke.gd,tests\/press_row_capture.gd,tests\/dusk_ab_capture.gd,tests\/market_smoke.gd,tests\/market_capture.gd,tests\/interior_capture.gd"/' export_presets.cfg
+          apk="$PWD/build/Foundry-City-Materials-unsigned.apk"
           godot --headless --export-release Android "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$apk" > build/apk-info.txt
           grep -F "package: name='com.neonfoundry.racing.districtprototype.garagefix'" build/apk-info.txt
           grep -Fx "native-code: 'arm64-v8a'" build/apk-info.txt
           git rev-parse HEAD > build/source-commit.txt
-          (cd build; sha256sum Foundry-Shop-Detail-unsigned.apk > apk-sha256.txt)
+          (cd build; sha256sum Foundry-City-Materials-unsigned.apk > apk-sha256.txt)
           cp garage-test.log city-test.log market-test.log build/
       - uses: actions/upload-artifact@v4
         with:
@@ -89,7 +89,7 @@ jobs:
   render-review:
     runs-on: ubuntu-24.04
     timeout-minutes: 11
-    if: github.ref == 'refs/heads/preview/shop-detail'
+    if: github.ref == 'refs/heads/preview/city-materials'
     steps:
       - uses: actions/checkout@v5
       - name: Prepare real OpenGL viewport on Mesa
@@ -104,7 +104,7 @@ jobs:
           unzip -q "$RUNNER_TEMP/press-tools/godot.zip" -d "$RUNNER_TEMP/press-tools"
           ln -s "$RUNNER_TEMP/press-tools/Godot_v4.7.2-stable_linux.x86_64" "$RUNNER_TEMP/press-tools/godot"
           echo "$RUNNER_TEMP/press-tools" >> "$GITHUB_PATH"
-      - name: Capture actual shop exteriors, walk-in rooms, and detail views
+      - name: Capture city roads, all districts, and walk-in shops
         shell: bash
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
@@ -113,10 +113,10 @@ jobs:
           godot --headless --editor --import
           export INTERIOR_CAPTURE_DIR="$PWD/interior-frames"
           mkdir -p "$INTERIOR_CAPTURE_DIR"
-          timeout 170 xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 1280x720 --rendering-method gl_compatibility --script res://tests/interior_capture.gd -- --touch-preview 2>&1 | tee viewport.log
-          grep -F 'INTERIOR_VIEWPORT: 13 engine frames' viewport.log
+          timeout 220 xvfb-run -a -s "-screen 0 1280x720x24" godot --resolution 1280x720 --rendering-method gl_compatibility --script res://tests/interior_capture.gd -- --touch-preview 2>&1 | tee viewport.log
+          grep -F 'INTERIOR_VIEWPORT: 19 engine frames' viewport.log
           if grep -Eiq 'Shader compilation failed|SHADER ERROR|SCRIPT ERROR' viewport.log; then exit 1; fi
-          test "$(find interior-frames -name '*.jpg' | wc -l)" = 13
+          test "$(find interior-frames -name '*.jpg' | wc -l)" = 19
       - uses: actions/upload-artifact@v4
         with:
           name: Foundry-Interior-Godot-Viewports

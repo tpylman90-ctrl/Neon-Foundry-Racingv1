@@ -85,7 +85,8 @@ func _site(id: String) -> void:
         "paint": _paint(b,lights,tint)
         "decor": _decor(b,lights,tint)
     DRESS.exterior(b,lights,id,tint)
-    B.build(node,b,"Shop architecture")
+    var finish: String={"craft":"cast","upgrade":"metal","paint":"cast","decor":"masonry"}[id]
+    B.build(node,b,"Shop architecture",false,finish)
     B.build(node,lights,"Lit accents",true)
     _letters(node,str(place.name).to_upper(),Vector3(-6.81,5.37,0),tint,PI*-.5,1.0)
     _letters(node,str(place.hint),Vector3(-6.82,4.99,0),Color("#c2d4da"),PI*-.5,.43)
@@ -111,7 +112,7 @@ func _pull_off(id: String, accent: Color) -> void:
     B.add(b,Vector3(entrance.x,2.46,entrance.y),Vector3(.27,.25,2.05),Color("#2b3d4b"))
     B.add(lamps,Vector3(entrance.x-sign*.16,2.48,entrance.y),Vector3(.059,.089,1.76),Color("#fbe2af"))
     B.add(b,Vector3(entrance.x-.27*sign,.032,entrance.y),Vector3(.88,.062,1.85),Color("#647684"))
-    B.build(self,b,"Parking pad and entry")
+    B.build(self,b,"Parking pad and entry",false,"cast")
     B.build(self,lamps,"Bay and door markers",true)
     _letters(self,"ENTER",Vector3(entrance.x-sign*.19,2.85,entrance.y),accent,-sign*PI*.5,.64)
 
