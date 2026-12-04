@@ -41,8 +41,14 @@ func run() -> void:
     check(scene.roads.size()>=65 and choices>=25,"Network has real navigation choices and cycles")
     check(length>=12000. and bridges>=4,"City coverage and bridge count")
     check(scene.block_data.size()==36,"36 separate city streaming blocks")
-    check(scene.get_node_or_null("Foundry01") != null,
-        "South gate landmark exists")
+    var hero := scene.get_node_or_null("Foundry01")
+    check(hero != null,"Hand-built Foundry street exists")
+    if hero != null:
+        var meshes := hero.find_children("*","MeshInstance3D",true,false)
+        check(meshes.size()==1,"Foundry street uses one static mesh")
+        if meshes.size()==1:
+            check((meshes[0] as MeshInstance3D).mesh.get_surface_count()<=12,"Foundry material budget")
+
     check(scene.get_node_or_null("Exchange signal spire") != null,"Exchange spire exists")
     check(scene.get_node_or_null("Canal water") != null,"Waterway surface exists")
     var maximum_detail := 0

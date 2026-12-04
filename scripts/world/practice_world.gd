@@ -4,6 +4,7 @@ const PLAN := preload("res://scripts/world/city_layout.gd")
 const BATCH := preload("res://scripts/world/city_batch.gd")
 const BLOCK := preload("res://scripts/world/city_blocks.gd")
 const HERO := preload("res://scripts/world/city_hero.gd")
+const PRESS := preload("res://assets/city/press/Foundry_Press_Row.glb")
 const WATER := preload("res://assets/city/canal_water.gdshader")
 const ROAD_SHADER := preload("res://assets/city/road_grit.gdshader")
 const NEAR := 144.0
@@ -200,6 +201,13 @@ func _create_blocks() -> void:
         for x in range(PLAN.X.size()-1):
             var c := Vector2i(x,z)
             var data: Dictionary = BLOCK.profile(c)
+            if c.y==0 and c.x in [2,3]:
+                # Do not stack procedural facades and their collision over the hero street.
+                # Keep only background buildings and curb props outside its footprint.
+                data.far = data.far.filter(func(item): return absf(item[0].origin.x)>80.)
+                data.detail = data.detail.filter(func(item): return absf(item[0].origin.x)>80.)
+                data.light = data.light.filter(func(item): return absf(item[0].origin.x)>80.)
+                data.hulls = data.hulls.filter(func(item): return absf(item[0].x)>80.)
             BATCH.build(self,data.far,"Skyline_%s_%s"%[x,z],false,"stone")
             if not data.hulls.is_empty():
                 var buildings := StaticBody3D.new()
@@ -283,7 +291,20 @@ func _sign(line: String, p: Vector3, color: Color, yaw: float = 0.) -> void:
         add_child(label)
 
 func _landmarks() -> void:
-    HERO.gantry(self,Vector3(0,0,62),22.2,"FOUNDRY 01","INDUSTRIAL DISTRICT   /   SOUTH GATE",Color("#f7ad73"))
+    var street := PRESS.instantiate() as Node3D
+    street.name = "Foundry01"
+    add_child(street)
+    # Intentionally outside the 20 m boulevard, without collider spikes on trim.
+    for hull in [
+        [Vector3(-36.8,10.8,86.7),Vector3(37.2,21.6,59.6)],
+        [Vector3(34.0,20.7,108.5),Vector3(28.,41.4,31.)],
+        [Vector3(32.,8.1,65.),Vector3(8.,16.2,8.)],
+        [Vector3(46.,10.5,71.),Vector3(9.5,21.,9.5)],
+        [Vector3(49.,6.3,52.),Vector3(6.,12.6,6.)],
+        [Vector3(-13.25,3.0,57.),Vector3(4.05,6.0,5.2)],
+        [Vector3(13.25,3.0,57.),Vector3(4.05,6.0,5.2)],
+    ]:
+        BATCH.solid(static_body,hull[0],hull[1])
     HERO.gantry(self,Vector3(-355,0,359),17.4,"CITY SKYWAY","ELEVATED ROUTE   /   MERIDIAN",Color("#b8c5f2"))
     HERO.gantry(self,Vector3(0,0,378),22.2,"NEON EXCHANGE","SIGNAL PLAZA   /   MARKET DISTRICT",Color("#e9a2e7"))
     HERO.gantry(self,Vector3(201,0,540),17.4,"CANALWORKS","BRIDGE 03   /   QUAYS",Color("#86e0e1"),PI*.5)
@@ -293,7 +314,6 @@ func _landmarks() -> void:
     for edge in roads:
         if edge.kind=="canal":
             HERO.bridge(self,float(edge.a.y),is_equal_approx(float(edge.a.y),540.0))
-    _sign("FOUNDRY 01",Vector3(-13.5,0,39),PLAN.COLORS[0].lightened(.35))
     _sign("NEON EXCHANGE",Vector3(14,0,356),PLAN.COLORS[2].lightened(.28))
     _sign("SKYWAY",Vector3(-367,0,365),PLAN.COLORS[4].lightened(.26))
     _sign("CANALWORKS",Vector3(218,0,552),PLAN.COLORS[3].lightened(.30),PI*.5)

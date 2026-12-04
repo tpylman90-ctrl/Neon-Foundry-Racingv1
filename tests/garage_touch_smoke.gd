@@ -75,13 +75,13 @@ func run() -> void:
     throttle.pressed = true
     throttle.position = garage.throttle_pad.get_global_rect().get_center()
     root.push_input(throttle, true)
-    for i in range(200):
+    for i in range(450):
         await physics_frame
     var release := InputEventScreenTouch.new()
     release.index = 2
     release.position = throttle.position
     root.push_input(release, true)
-    ok = check(garage.craft.position.z > 17.5, "Touch throttle drives from the garage to the first junction") and ok
+    ok = check(garage.craft.position.z > 135., "Touch throttle drives through the Press Row arch and pipe bridge") and ok
     ok = check(garage.minimap.visible and garage.return_button.visible, "Free Drive shows navigation and recovery") and ok
     tap(garage.return_button.get_global_rect().get_center())
     await physics_frame
