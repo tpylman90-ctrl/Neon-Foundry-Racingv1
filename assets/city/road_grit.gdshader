@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode specular_schlick_ggx;
 uniform sampler2D surface_pack : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D scan_asphalt : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D scan_repairs : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec4 base_tint : source_color = vec4(1.0);
 uniform sampler2D dusk_road_field : filter_linear_mipmap, repeat_disable;
 uniform float dusk_mix : hint_range(0.0,1.0) = 0.0;
@@ -15,8 +16,13 @@ void vertex() {
 
 void fragment() {
     vec2 uv = world_pos.xz;
-    vec4 grit = texture(scan_asphalt, uv / 2.8);
     vec4 broad = texture(surface_pack, uv * 0.038);
+    // Sparse older repairs: sample one of the two scans, not both.
+    float fault = broad.r*.65+broad.g*.35;
+    bool patched = fault > .72 && uv.y>28.0;
+    vec4 grit;
+    if (patched) { grit = texture(scan_repairs, uv / 4.0); }
+    else { grit = texture(scan_asphalt, uv / 2.8); }
     float var_sat = mix(0.76, 1.23, broad.g);
     float patch = smoothstep(0.46, 0.83, broad.r * 0.65 + broad.g * 0.35);
     float fiber = mix(.91, grit.r / .56, .70);
@@ -25,7 +31,7 @@ void fragment() {
     float chase_lane = 1.0 - smoothstep(0.18, 0.95, abs(abs(uv.x) - 4.4));
     float starts = smoothstep(24.0, 50.0, uv.y) * (1.0 - smoothstep(140.0, 162.0, uv.y));
     float wear = mix(1.0, 0.89, chase_lane * starts * mix(0.35, 1.0, broad.r));
-    ALBEDO = COLOR.rgb * base_tint.rgb * var_sat * fiber * mix(0.72, 1.0, side) * wear;
+    ALBEDO = COLOR.rgb * base_tint.rgb * var_sat * fiber * mix(0.72, 1.0, side) * wear * (patched ? .94 : 1.0);
     // Scan's packed GL tangent-plane relief, not added mesh or altered collision.
     vec2 relief = (grit.gb * 2.0 - 1.0) * (.48 * side);
     vec3 road_normal = normalize(model_normal+vec3(relief.x,0.0,-relief.y));

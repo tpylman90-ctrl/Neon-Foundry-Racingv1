@@ -10,9 +10,21 @@ const PAVER_SCAN := preload("res://assets/city/materials/pavers.png")
 const METAL_SCAN := preload("res://assets/city/materials/metal.png")
 const MASONRY_SCAN := preload("res://assets/city/materials/masonry.png")
 const GRAVEL_SCAN := preload("res://assets/city/materials/gravel.png")
-const PALETTES := ["metal","masonry","cast","cast","cast"]
+const DIRT_ROAD := preload("res://assets/city/district_materials/road_repair.png")
+const PALETTES := ["foundry","garden","exchange","quay","skyline"]
+const WALK_SCANS := {
+    "garden":preload("res://assets/city/district_materials/garden_path.png"),
+    "exchange":preload("res://assets/city/district_materials/plaza_tiles.png"),
+    "quay":preload("res://assets/city/district_materials/quay_paving.png"),
+    "skyline":preload("res://assets/city/district_materials/plaza_tiles.png")
+}
 const GRASS_SCAN := preload("res://assets/city/materials/grass.png")
 const SCANS := {
+    "foundry":preload("res://assets/city/district_materials/foundry_brick.png"),
+    "garden":preload("res://assets/city/district_materials/garden_stone.png"),
+    "exchange":preload("res://assets/city/district_materials/exchange_tiles.png"),
+    "quay":preload("res://assets/city/district_materials/quay_steel.png"),
+    "skyline":preload("res://assets/city/district_materials/skyline_cast.png"),
     "stone":CONCRETE_SCAN,"cast":CONCRETE_SCAN,"metal":METAL_SCAN,"masonry":MASONRY_SCAN,
     "grass":GRASS_SCAN,"ground":GRAVEL_SCAN,"shop_cast":CONCRETE_SCAN,"shop_metal":METAL_SCAN,
     "shop_smooth":CONCRETE_SCAN,"shop_block":MASONRY_SCAN
@@ -34,18 +46,20 @@ static func _mesh(material: String, glow: bool) -> BoxMesh:
         mat.set_shader_parameter("dusk_mix",float(dusk_enabled))
         if material=="asphalt":
             mat.set_shader_parameter("scan_asphalt",ASPHALT_SCAN)
+            mat.set_shader_parameter("scan_repairs",DIRT_ROAD)
         else:
             mat.set_shader_parameter("scan_wall",SCANS[material])
-            mat.set_shader_parameter("scan_pavers",PAVER_SCAN)
+            mat.set_shader_parameter("scan_pavers",WALK_SCANS.get(material,PAVER_SCAN))
             mat.set_shader_parameter("scan_gravel",GRASS_SCAN if material=="grass" else GRAVEL_SCAN)
             mat.set_shader_parameter("bare_ground",material in ["ground","grass"])
             mat.set_shader_parameter("interior",material.begins_with("shop_"))
             mat.set_shader_parameter("wall_period",{
+                "foundry":3.2,"garden":3.8,"exchange":6.6,"quay":4.1,"skyline":7.8,
                 "cast":8.1,"masonry":4.25,"metal":6.7,"shop_metal":3.7,"shop_smooth":3.2,
                 "shop_cast":4.4,"shop_block":3.8
             }.get(material,5.6))
             mat.set_shader_parameter("wall_strength",.43 if material=="shop_smooth" else .64)
-            mat.set_shader_parameter("material_metal",.37 if material.ends_with("metal") else 0.)
+            mat.set_shader_parameter("material_metal",.37 if material.ends_with("metal") or material=="quay" else 0.)
         mesh.material = mat
     else:
         var mat := StandardMaterial3D.new()

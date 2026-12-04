@@ -1,6 +1,7 @@
 extends SceneTree
 const WORLD := preload("res://scripts/world/practice_world.gd")
 const PLAN := preload("res://scripts/world/city_layout.gd")
+const LIBRARY := preload("res://scripts/world/city_street_library.gd")
 var failed := false
 
 func _initialize() -> void:
@@ -52,6 +53,43 @@ func run() -> void:
     check(scene.get_node_or_null("Exchange signal spire") != null,"Exchange spire exists")
     check(scene.get_node_or_null("Canal water") != null,"Waterway surface exists")
     var maximum_detail := 0
+    var total_catalog := 0
+    var peak_catalog := 0
+    var kinds := {}
+    var finish_count := {}
+    for data in scene.block_data.values():
+        var props: Dictionary = data.props
+        finish_count[data.finish] = true
+        var in_cell := 0
+        for id in props:
+            kinds[id] = true
+            in_cell += props[id].size()
+            for tr: Transform3D in props[id]:
+                var p := Vector2(tr.origin.x,tr.origin.z)
+                for e in scene.roads:
+                    var near := Geometry2D.get_closest_point_to_segment(p,e.a,e.b)
+                    check(p.distance_to(near) > e.width*.5,"Street asset origin is outside the road: "+id)
+        total_catalog += in_cell
+        peak_catalog=maxi(peak_catalog,in_cell)
+    check(kinds.size()==LIBRARY.KIT.size(),"All street kit assets are placed in the map")
+    check(finish_count.size()==5,"Every district has a distinct material palette")
+    check(total_catalog>=175 and peak_catalog<=45,"Roadside and park coverage stays within the block budget")
+    var models := 0
+    var max_model_triangles := 0
+    for id in LIBRARY.KIT:
+        var m := LIBRARY._mesh(id)
+        check(m!=null,"Street model loads: "+id)
+        if m==null: continue
+        models += 1
+        var triangles := 0
+        for surface in range(m.get_surface_count()):
+            var a := m.surface_get_arrays(surface)
+            triangles += (a[Mesh.ARRAY_INDEX].size() if a[Mesh.ARRAY_INDEX]!=null else a[Mesh.ARRAY_VERTEX].size())/3
+        max_model_triangles=maxi(max_model_triangles,triangles)
+    check(max_model_triangles<=4500,"Every new model fits the mobile triangle budget")
+    print("CITY_STREET_ASSETS: %d models, %d placed props, max %d props/cell, max %d tris/model"%[
+        models,total_catalog,peak_catalog,max_model_triangles])
+
     for data in scene.block_data.values():
         maximum_detail = maxi(maximum_detail,data.detail.size()+data.light.size())
     check(maximum_detail<=1100,"Street props remain within the per-block instance budget")

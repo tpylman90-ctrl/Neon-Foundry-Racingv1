@@ -1,7 +1,7 @@
-name: Foundry Fitted Retail preview
+name: Foundry Street Library preview
 on:
   push:
-    branches: [main, preview/fitted-retail]
+    branches: [main, preview/street-library]
     paths:
       - '.github/workflows/android-preview.yml'
       - 'assets/**'
@@ -70,14 +70,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          sed -i 's/package\/signed=true/package\/signed=false/;s/districtprototype"/districtprototype.garagefix"/;s/version\/code=1/version\/code=15/;s/version\/name="1.0"/version\/name="1.0.14-fitted-retail"/;s/Foundry District Drive"/Foundry District Drive Fix"/;s/,\*\.log"/,*.log,tests\/garage_touch_smoke.gd,tests\/city_network_smoke.gd,tests\/press_row_capture.gd,tests\/dusk_ab_capture.gd,tests\/market_smoke.gd,tests\/market_capture.gd,tests\/interior_capture.gd"/' export_presets.cfg
-          apk="$PWD/build/Foundry-Fitted-Retail-unsigned.apk"
+          sed -i 's/package\/signed=true/package\/signed=false/;s/districtprototype"/districtprototype.garagefix"/;s/version\/code=1/version\/code=16/;s/version\/name="1.0"/version\/name="1.0.15-street-library"/;s/Foundry District Drive"/Foundry District Drive Fix"/;s/,\*\.log"/,*.log,tests\/garage_touch_smoke.gd,tests\/city_network_smoke.gd,tests\/press_row_capture.gd,tests\/dusk_ab_capture.gd,tests\/market_smoke.gd,tests\/market_capture.gd,tests\/interior_capture.gd"/' export_presets.cfg
+          apk="$PWD/build/Foundry-Street-Library-unsigned.apk"
           godot --headless --export-release Android "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$apk" > build/apk-info.txt
           grep -F "package: name='com.neonfoundry.racing.districtprototype.garagefix'" build/apk-info.txt
           grep -Fx "native-code: 'arm64-v8a'" build/apk-info.txt
           git rev-parse HEAD > build/source-commit.txt
-          (cd build; sha256sum Foundry-Fitted-Retail-unsigned.apk > apk-sha256.txt)
+          (cd build; sha256sum Foundry-Street-Library-unsigned.apk > apk-sha256.txt)
           cp garage-test.log city-test.log market-test.log build/
       - uses: actions/upload-artifact@v4
         with:
@@ -89,7 +89,7 @@ jobs:
   render-review:
     runs-on: ubuntu-24.04
     timeout-minutes: 11
-    if: github.ref == 'refs/heads/preview/fitted-retail'
+    if: github.ref == 'refs/heads/preview/street-library'
     steps:
       - uses: actions/checkout@v5
       - name: Prepare real OpenGL viewport on Mesa
