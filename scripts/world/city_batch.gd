@@ -57,6 +57,9 @@ static func _mesh(material: String, glow: bool) -> BoxMesh:
     meshes[key] = mesh
     return mesh
 
+static func material_for(material: String) -> Material:
+    return _mesh(material,false).material
+
 static func set_dusk(active: bool) -> void:
     dusk_enabled = active
     for key in meshes:

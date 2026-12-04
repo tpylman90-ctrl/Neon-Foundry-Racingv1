@@ -29,6 +29,7 @@ var peak_attach_ms := 0.0
 var static_body: StaticBody3D
 var ground_body: StaticBody3D
 var apron_shader: ShaderMaterial
+var ground_materials: Array[ShaderMaterial] = []
 
 func _ready() -> void:
     static_body = StaticBody3D.new()
@@ -49,13 +50,17 @@ func set_dusk(on: bool) -> void:
     BATCH.set_dusk(on)
     if apron_shader != null:
         apron_shader.set_shader_parameter("dusk_mix",float(on))
+    for material in ground_materials:
+        material.set_shader_parameter("dusk_mix",float(on))
 
-func _bare_mesh(title: String, center: Vector3, dimensions: Vector3, color: Color, shader: Shader = null) -> void:
+func _bare_mesh(title: String, center: Vector3, dimensions: Vector3, color: Color, shader: Shader = null, surface: ShaderMaterial = null) -> void:
     var m := MeshInstance3D.new()
     m.name = title
     var b := BoxMesh.new()
     b.size = dimensions
-    if shader != null:
+    if surface != null:
+        b.material = surface
+    elif shader != null:
         var material := ShaderMaterial.new()
         material.shader = shader
         if shader == ROAD_SHADER:
@@ -78,9 +83,10 @@ func _bare_mesh(title: String, center: Vector3, dimensions: Vector3, color: Colo
 func _slab(title: String, west: float, east: float, near_z: float, far_z: float, tone: Color) -> void:
     var at := Vector3((west+east)*.5,-.34,(near_z+far_z)*.5)
     var size := Vector3(east-west,.50,far_z-near_z)
-    var bed: Array = []
-    BATCH.add(bed,at,size,tone)
-    BATCH.build(self,bed,title,false,"ground")
+    var finish := BATCH.material_for("ground").duplicate() as ShaderMaterial
+    finish.set_shader_parameter("tint_color",tone)
+    ground_materials.append(finish)
+    _bare_mesh(title,at,size,tone,null,finish)
     BATCH.solid(ground_body,at,size)
 
 func _ground() -> void:

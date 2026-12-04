@@ -6,6 +6,7 @@ uniform sampler2D scan_gravel : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D surface_pack : filter_linear_mipmap, repeat_enable;
 uniform sampler2D dusk_road_field : filter_linear_mipmap, repeat_disable;
 uniform float dusk_mix : hint_range(0.0,1.0) = 0.0;
+uniform vec4 tint_color : source_color = vec4(1.0);
 uniform float wall_period = 5.6;
 uniform float wall_strength = .67;
 uniform float material_metal : hint_range(0.0,1.0) = 0.0;
@@ -42,7 +43,7 @@ void fragment() {
     }
     float height_wear = interior ? .95 : mix(.73,1.0,smoothstep(.08,3.7,world_pos.y));
     float photometric = mix(1.0, scan.r / .56,weight);
-    ALBEDO = COLOR.rgb * photometric * mix(.82,1.12,broad) * height_wear;
+    ALBEDO = COLOR.rgb * tint_color.rgb * photometric * mix(.82,1.12,broad) * height_wear;
     METALLIC = top ? 0.0 : material_metal;
     ROUGHNESS = mix(top ? .85 : .76, clamp(scan.a,.22,.99), .82);
     vec2 nt = (scan.gb*2.0-1.0) * (top ? .37 : .57);
