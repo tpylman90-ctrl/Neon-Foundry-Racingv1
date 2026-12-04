@@ -1,4 +1,5 @@
 extends Node3D
+const DEPT := preload("res://scripts/market/fitted_departments.gd")
 const BAKE := preload("res://scripts/market/shop_baked_light.gd")
 const BAY := preload("res://scripts/market/bay_showroom.gd")
 const DRESS := preload("res://scripts/market/shop_dressing.gd")
@@ -55,6 +56,7 @@ func build(id: String) -> void:
         "paint": _prism(accent)
         "decor": _bay(accent)
     DRESS.interior(self,kind,accent)
+    DEPT.display(self,kind,DESKS[kind],accent)
     var finish: String={"craft":"shop_cast","upgrade":"shop_metal","paint":"shop_smooth","decor":"shop_block"}[kind]
     B.build(self,detail,"Room architecture",false,finish)
     B.build(self,glow,"Architectural lighting",true)
@@ -169,7 +171,7 @@ func _talon(c: Color) -> void:
     for x in [-5.7,-4.43,-3.16,-1.89,-.62,.65,1.92,3.19]:
         _shine(Vector3(x,2.22,-7.606),Vector3(.059,3.33,.033),c.darkened(.26))
     _text("TALON  /  MOTOR HOUSE",Vector3(-1.20,3.28,-7.56),c,.74)
-    _text("KITE S2   /   SHOWROOM FLOOR",Vector3(-1.20,2.62,-7.55),CREAM,.25)
+    _text("FOUNDRY AVENUE  /  DELIVERY & SALES",Vector3(-1.20,2.77,-7.55),CREAM,.235)
     var at := Vector3(-2.12,0,-.82)
     _frame("plinth",at,0.,1.,Vector3(3.60,.36,3.82))
     _vehicle(at+Vector3(0,1.155,0),.43,1.32)
@@ -190,7 +192,6 @@ func _forge(c: Color) -> void:
     _text("FLUX DRIVE STATION",at+Vector3(0,.59,3.08),c,.36)
     _frame("cart",Vector3(4.60,0,1.74),.36,1.05,Vector3(1.25,1.02,.70))
     _frame("shelf",Vector3(5.31,0,-4.15),-PI*.5,1.,Vector3(2.53,2.2,.73))
-    _frame("shelf",Vector3(-4.64,0,3.47),PI*.5,1.,Vector3(2.53,2.2,.73))
     _size(Vector3(4.95,.196,3.4),Vector3(1.44,.29,1.47),dark_metal())
     for i in 6:
         var x := 4.51+i*.177

@@ -1,5 +1,6 @@
 extends SceneTree
 const STREET := preload("res://scripts/market/street_shops.gd")
+const MAP_WIDGET := preload("res://scripts/world/city_minimap.gd")
 const ROOM := preload("res://scripts/market/shop_interior.gd")
 
 func _initialize() -> void:
@@ -35,9 +36,9 @@ func run() -> void:
     game.add_child(photos)
     # Each pair is a full-room establishing angle plus an eye-level walk-up.
     var close: Dictionary={
-        "craft":[Vector3(-.70,1.73,-3.25),Vector3(-4.68,1.19,-5.30)],
-        "upgrade":[Vector3(4.02,1.72,.68),Vector3(5.66,1.14,-2.45)],
-        "paint":[Vector3(2.64,1.75,3.48),Vector3(4.91,1.08,1.74)],
+        "craft":[Vector3(-1.45,1.80,3.92),Vector3(-5.45,1.17,1.48)],
+        "upgrade":[Vector3(-1.35,1.84,4.28),Vector3(-5.77,1.41,2.22)],
+        "paint":[Vector3(1.58,1.73,5.74),Vector3(5.38,1.23,4.52)],
         "decor":[Vector3(-1.11,1.78,3.97),Vector3(-5.54,1.44,1.20)],
     }
     for shot in [["craft","Talon_Showroom"],["upgrade","Forge_Lab"],["paint","Prism_Studio"],["decor","Bay_And_Beam"]]:
@@ -120,6 +121,22 @@ func run() -> void:
         if not await snap(out,point[0]):
             quit(8)
             return
+    var canvas := CanvasLayer.new()
+    canvas.layer=15
+    root.add_child(canvas)
+    var dark := ColorRect.new()
+    dark.color=Color("#0e1720")
+    dark.size=Vector2(1280.,720.)
+    canvas.add_child(dark)
+    var map := MAP_WIDGET.new()
+    map.size=Vector2(224.,180.)
+    map.position=Vector2(247.,38.)
+    map.scale=Vector2(3.,3.)
+    canvas.add_child(map)
+    map.set_vehicle(Vector3(0.,.65,415.),Vector3.BACK)
+    if not await snap(out,"City_7_Accurate_Shop_Pins"):
+        quit(10)
+        return
     DirAccess.remove_absolute(ProjectSettings.globalize_path(save))
-    print("INTERIOR_VIEWPORT: 23 engine frames")
+    print("INTERIOR_VIEWPORT: 24 engine frames")
     quit()

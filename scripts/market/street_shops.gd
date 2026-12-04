@@ -4,6 +4,13 @@ const DATA := preload("res://scripts/market/catalog.gd")
 const B := preload("res://scripts/world/city_batch.gd")
 const ART := preload("res://scripts/world/city_art.gd")
 const KITE := preload("res://assets/craft/Kite_S2.glb")
+const PLAN := preload("res://scripts/world/city_layout.gd")
+const WINDOW_SAMPLES := {
+    "craft":preload("res://assets/interiors/fitted_market/Talon_Hover_Module_Display.glb"),
+    "upgrade":preload("res://assets/interiors/fitted_market/Forge_Pressure_Trolley.glb"),
+    "paint":preload("res://assets/interiors/fitted_market/Prism_Test_Coupon_Stand.glb"),
+    "decor":preload("res://assets/interiors/signature/Bay_Opal_Task_Lamp.glb")
+}
 const SIDES := {"craft":1.,"upgrade":-1.,"paint":-1.,"decor":1.}
 const DARK := Color("#253640")
 const STEEL := Color("#657d89")
@@ -14,6 +21,18 @@ const CYAN := Color("#8ae6e6")
 static func parking_bay(id: String) -> Vector2:
     var p: Vector2 = DATA.PLACES[id].position
     return p+Vector2(SIDES[id]*12.1,5.2)
+
+static func road_approach(id: String) -> Vector2:
+    var p: Vector2=DATA.PLACES[id].position
+    return Vector2(p.x,parking_bay(id).y)
+
+static func valid_approach(id: String) -> bool:
+    var p:=road_approach(id)
+    for e in PLAN.edges():
+        if absf(e.a.x-p.x)<.10 and absf(e.b.x-p.x)<.10:
+            if p.y>minf(e.a.y,e.b.y)+PLAN.JUNCTION and p.y<maxf(e.a.y,e.b.y)-PLAN.JUNCTION:
+                return true
+    return false
 
 static func front_door(id: String) -> Vector2:
     var p: Vector2 = DATA.PLACES[id].position
@@ -85,6 +104,7 @@ func _site(id: String) -> void:
         "paint": _paint(b,lights,tint)
         "decor": _decor(b,lights,tint)
     DRESS.exterior(b,lights,id,tint)
+    _window_stock(node,id,b,lights,tint)
     var finish: String={"craft":"cast","upgrade":"metal","paint":"cast","decor":"masonry"}[id]
     B.build(node,b,"Shop architecture",false,finish)
     B.build(node,lights,"Lit accents",true)
@@ -92,6 +112,22 @@ func _site(id: String) -> void:
     _letters(node,str(place.hint),Vector3(-6.82,4.99,0),Color("#c2d4da"),PI*-.5,.43)
     _road_marker(Vector3(place.position.x+s*10.8,0,place.position.y-5.*s),tint,str(place.name).to_upper(),"PULL INTO GOLD BAY")
     _pull_off(id,tint)
+
+func _window_stock(parent: Node3D,id: String,b: Array,lights: Array,c: Color) -> void:
+    var shelf: Vector3={"craft":Vector3(-3.57,.147,5.50),"upgrade":Vector3(-4.37,.147,-4.57),
+        "paint":Vector3(-3.78,.147,-6.34),"decor":Vector3(-3.83,.147,4.03)}[id]
+    var merch: PackedScene=WINDOW_SAMPLES[id]
+    var sample:=merch.instantiate() as Node3D
+    sample.position=shelf
+    sample.rotation.y=-PI*.5
+    parent.add_child(sample)
+    for item in sample.find_children("*","MeshInstance3D",true,false):
+        item.visibility_range_end=81.
+        item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    var sub: String={"craft":"MODEL & TRIM","upgrade":"PARTS DESK","paint":"FINISH SAMPLES","decor":"GARAGE GOODS"}[id]
+    _letters(parent,sub,shelf+Vector3(-.67,1.94,0),c,-PI*.5,.41)
+    B.add(b,shelf+Vector3(0,2.23,0),Vector3(.63,.12,2.84),DARK)
+    B.add(lights,shelf+Vector3(0,2.14,0),Vector3(.13,.035,2.56),AMBER)
 
 func _pull_off(id: String, accent: Color) -> void:
     var pad := parking_bay(id)

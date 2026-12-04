@@ -1,6 +1,7 @@
 extends SceneTree
 const DATA := preload("res://scripts/market/catalog.gd")
 const STREETS := preload("res://scripts/market/street_shops.gd")
+const MINIMAP := preload("res://scripts/world/city_minimap.gd")
 const ROOM := preload("res://scripts/market/shop_interior.gd")
 const PROFILE := preload("res://scripts/market/progress.gd")
 var failed := false
@@ -56,6 +57,17 @@ func open_site(kind: String) -> bool:
     else:
         require(not game.market_button.visible and not game.shop_panel.showing(),"No vendor shortcut from the road")
         var bay := STREETS.parking_bay(kind)
+        var approach := STREETS.road_approach(kind)
+        var side: float=STREETS.SIDES[kind]
+        require(STREETS.valid_approach(kind),"Shop entrance is on a connected road: "+kind)
+        require(MINIMAP.pin_world(kind)==bay and signf(MINIMAP.pin_offset(kind).x)==side,"Pin marks the real bay on the correct road side: "+kind)
+        await physics_frame
+        var space: PhysicsDirectSpaceState3D=game.craft.get_world_3d().direct_space_state
+        for z: float in [-1.30,0.,1.30]:
+            var from:=Vector3(approach.x,.62,approach.y+z)
+            var to:=Vector3(bay.x+side*.60,.62,bay.y+z)
+            var ray:=PhysicsRayQueryParameters3D.create(from,to,1,[game.craft.get_rid(),game.player.get_rid()])
+            require(space.intersect_ray(ray).is_empty(),"Road-to-bay drive entrance is unblocked: "+kind)
         await stop_at(bay)
         require(game.market_button.visible,"Marked parking action at "+kind)
         tap(game.market_button.get_global_rect().get_center())
@@ -210,5 +222,5 @@ func run() -> void:
     require(not invalid.ok and reloaded.balance==460,"Invalid purchase cannot alter wallet")
     DirAccess.remove_absolute(ProjectSettings.globalize_path(profile_path))
     if not failed:
-        print("MARKET_SMOKE: PASS | parked, walked four interiors, purchased, returned and reloaded")
+        print("MARKET_SMOKE: PASS | four signed approaches, interiors, purchases, and save/reload")
     quit(1 if failed else 0)

@@ -1,5 +1,6 @@
 extends Control
 
+const SHOPS := preload("res://scripts/market/street_shops.gd")
 const CATALOG := preload("res://scripts/market/catalog.gd")
 const PLAN := preload("res://scripts/world/city_layout.gd")
 const W := 224.0
@@ -30,6 +31,16 @@ func _project(p: Vector2) -> Vector2:
     var pos := Vector2(inverse_lerp(-560,555,p.x),inverse_lerp(5,1125,p.y))
     return Vector2(PAD+pos.x*(size.x-PAD*2),PAD+9.0+pos.y*(size.y-PAD*2-9))
 
+static func pin_world(id: String) -> Vector2:
+    if id=="courier":
+        return CATALOG.PLACES[id].position
+    return SHOPS.parking_bay(id)
+
+static func pin_offset(id: String) -> Vector2:
+    if id=="courier":
+        return Vector2(-9,-1)
+    return Vector2(8.*float(SHOPS.SIDES[id]),0.)
+
 func _draw() -> void:
     var panel := Rect2(Vector2.ZERO,size)
     draw_rect(panel,Color("#12202be8"))
@@ -50,10 +61,10 @@ func _draw() -> void:
         draw_line(a,b,c,2.1 if e.kind!="street" else 1.25,true)
     for id in CATALOG.PLACES:
         var place: Dictionary = CATALOG.PLACES[id]
-        var q: Vector2 = _project(place.position)
-        # Offset the courier icon to the left of the closely-spaced showroom.
-        var h := q + (Vector2(-9,-1) if id=="courier" else Vector2(6,2))
+        var q := _project(pin_world(id))
+        var h := q + pin_offset(id)
         draw_line(q,h,place.color,1.,true)
+        draw_circle(q,1.45,place.color)
         draw_circle(h,5.7,Color("#1d2633"))
         draw_circle(h,5.1,place.color,false,1.)
         draw_string(ThemeDB.fallback_font,h+Vector2(-3.2,3.45),place.short,HORIZONTAL_ALIGNMENT_LEFT,-1,8,place.color)
