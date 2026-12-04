@@ -32,8 +32,8 @@ void fragment() {
         vec4 field = texture(dusk_road_field,baked_uv);
         float inside = step(0.0,baked_uv.x)*step(baked_uv.x,1.0)*step(0.0,baked_uv.y)*step(baked_uv.y,1.0);
         field *= inside * side;
-        float patch_edge = smoothstep(.53,.61,broad.r);
-        float repaired = mix(.79,1.08,patch_edge);
+        float patch_edge = smoothstep(.40,.73,broad.g);
+        float repaired = mix(.91,1.045,patch_edge);
         ALBEDO *= repaired * (1.0 - field.b * .54);
         ROUGHNESS = mix(ROUGHNESS,.49,field.a);
         vec3 lamp = field.r*vec3(.72,.30,.095) + field.g*vec3(.062,.32,.43);

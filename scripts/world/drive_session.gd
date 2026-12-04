@@ -76,7 +76,7 @@ func _ready() -> void:
     dusk_env.sky = sky_evening
     dusk_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     dusk_env.ambient_light_color = Color("#a2b9dd")
-    dusk_env.ambient_light_energy = .66
+    dusk_env.ambient_light_energy = .73
     dusk_env.fog_light_color = Color("#75839d")
     dusk_env.fog_density = .0019
     mood = DUSK.new()

@@ -30,11 +30,12 @@ func run() -> void:
     garage.craft.rotation.y = PI
     var shots := [
         [Vector3(-1.5,.65,81.),"01_Pipe_Bridge",true],
-        [Vector3(2.2,.65,117.),"02_Ion_Service",false],
+        [Vector3(3.6,.65,119.),"02_Ion_Service",false],
         [Vector3(-1.65,.65,293.),"03_Exchange_Transit",true],
     ]
     for shot in shots:
         garage.craft.position = shot[0]
+        garage.cockpit.rotation.y = .16 if shot[1]=="02_Ion_Service" else 0.
         if shot[2]:
             garage.chase.make_current()
         else:
