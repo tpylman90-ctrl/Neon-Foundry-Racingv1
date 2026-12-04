@@ -1,4 +1,5 @@
 extends Node3D
+const DRESS := preload("res://scripts/market/shop_dressing.gd")
 const B := preload("res://scripts/world/city_batch.gd")
 const ART := preload("res://scripts/world/city_art.gd")
 const DATA := preload("res://scripts/market/catalog.gd")
@@ -51,6 +52,7 @@ func build(id: String) -> void:
         "upgrade": _forge(accent)
         "paint": _prism(accent)
         "decor": _bay(accent)
+    DRESS.interior(self,kind,accent)
     B.build(self,detail,"Room architecture",false,"stone")
     B.build(self,glow,"Architectural lighting",true)
 
@@ -120,12 +122,12 @@ func _shell(accent: Color) -> void:
         _stop(Vector3(0,2.35,z),Vector3(13.7,4.7,.32))
     for z in [-6.3,-3.2,0.,3.2,6.3]:
         _size(Vector3(0,4.44,z),Vector3(13.26,.31,.41),INK)
-        for x in [-4.34,0.,4.34]:
+        for x in ([-4.34,0.,4.34] if kind=="upgrade" else [-4.34,4.34]):
             _size(Vector3(x,4.37,z),Vector3(1.25,.11,.40),ALLOY)
             _shine(Vector3(x,4.30,z),Vector3(1.11,.050,.31),Color("#eff7e7"))
-    for z in [-6.,-3.,0.,3.,6.]:
+    for z in ([-6.,-3.,0.,3.,6.] if kind in ["upgrade","paint"] else []):
         _size(Vector3(0,.004,z),Vector3(13.25,.008,.045),floor_color.darkened(.31))
-    for x in [-4.,-2.,0.,2.,4.]:
+    for x in ([-4.,-2.,0.,2.,4.] if kind in ["upgrade","paint"] else []):
         _size(Vector3(x,.005,0),Vector3(.039,.008,15.7),floor_color.darkened(.26))
     # An exit portal and arrows, never an invisible menu zone.
     _size(Vector3(0,1.43,7.75),Vector3(2.46,2.84,.11),INK)
@@ -145,7 +147,9 @@ func _counter(p: Vector3,accent: Color) -> void:
     counter_point=p+Vector3(0,0,1.17)
     _size(p+Vector3(0,.022,1.06),Vector3(2.5,.038,1.13),INK)
     _shine(p+Vector3(0,.043,1.59),Vector3(2.35,.014,.043),accent)
-    _text("SERVICE COUNTER",p+Vector3(0,2.14,0),accent,.33)
+    var dept: String = {"craft":"SALES / HANDOVER","upgrade":"SERVICE / TUNING",
+        "paint":"FINISH ORDERS","decor":"GARAGE ORDERS"}[kind]
+    _text(dept,p+Vector3(0,2.14,0),accent,.32)
     _text("ACT TO BROWSE",p+Vector3(0,1.80,.015),CREAM,.19)
 
 func _vehicle(at: Vector3,yaw: float,scale_factor: float,paint: Color = Color.TRANSPARENT) -> void:
@@ -175,7 +179,7 @@ func _talon(c: Color) -> void:
     _frame("plinth",at,0.,1.,Vector3(3.60,.36,3.82))
     _vehicle(at+Vector3(0,1.155,0),.43,1.32)
     _text("KITE S2",at+Vector3(0,.58,2.29),c,.40)
-    _frame("bench",Vector3(-5.28,0,4.15),PI*.5,1.,Vector3(1.82,.87,.72))
+    _frame("plant",Vector3(-5.37,0,3.97))
     _frame("plant",Vector3(5.43,0,5.09))
     _frame("plant",Vector3(-5.60,0,-5.82))
     _light(Vector3(-2.17,3.5,-1.4),Color("#eff7ff"),2.05,6.9)

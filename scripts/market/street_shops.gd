@@ -1,4 +1,5 @@
 extends Node3D
+const DRESS := preload("res://scripts/market/shop_dressing.gd")
 const DATA := preload("res://scripts/market/catalog.gd")
 const B := preload("res://scripts/world/city_batch.gd")
 const ART := preload("res://scripts/world/city_art.gd")
@@ -83,6 +84,7 @@ func _site(id: String) -> void:
         "upgrade": _upgrade(b,lights,tint)
         "paint": _paint(b,lights,tint)
         "decor": _decor(b,lights,tint)
+    DRESS.exterior(b,lights,id,tint)
     B.build(node,b,"Shop architecture")
     B.build(node,lights,"Lit accents",true)
     _letters(node,str(place.name).to_upper(),Vector3(-6.81,5.37,0),tint,PI*-.5,1.0)
