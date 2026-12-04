@@ -2,6 +2,7 @@ extends SceneTree
 const WORLD := preload("res://scripts/world/practice_world.gd")
 const PLAN := preload("res://scripts/world/city_layout.gd")
 const LIBRARY := preload("res://scripts/world/city_street_library.gd")
+const NIGHT := preload("res://scripts/world/afterdark_circuit.gd")
 var failed := false
 
 func _initialize() -> void:
@@ -52,6 +53,24 @@ func run() -> void:
 
     check(scene.get_node_or_null("Exchange signal spire") != null,"Exchange spire exists")
     check(scene.get_node_or_null("Canal water") != null,"Waterway surface exists")
+    var variants := {}
+    var clusters := 0
+    var night_total := 0
+    var node_budget := 0
+    for block in scene.block_data.values():
+        var plan: Dictionary=block.night
+        clusters += plan.labels.size()
+        node_budget=maxi(node_budget,plan.props.size())
+        for key in plan.props:
+            variants[key]=true
+            night_total += plan.props[key].size()
+    for resident in scene.resident.values():
+        check(resident.find_children("*","Light3D",true,false).is_empty(),"No live lighting in street kits")
+    check(NIGHT.meshes.size()==60,"Five twelve-piece Blender packs import")
+    check(variants.size()>=54 and clusters==5 and night_total>=150,"Every district is fitted and the reusable kit is exercised")
+    check(node_budget<=16,"Original street kit draw batches stay bounded per cell")
+    print("AFTERDARK_SMOKE: %d kit meshes, %d used, %d placements, %d hubs, max %d groups/cell"%[
+        NIGHT.meshes.size(),variants.size(),night_total,clusters,node_budget])
     var maximum_detail := 0
     var total_catalog := 0
     var peak_catalog := 0

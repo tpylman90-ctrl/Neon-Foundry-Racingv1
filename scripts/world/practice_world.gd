@@ -3,6 +3,7 @@ extends Node3D
 const PLAN := preload("res://scripts/world/city_layout.gd")
 const BATCH := preload("res://scripts/world/city_batch.gd")
 const BLOCK := preload("res://scripts/world/city_blocks.gd")
+const NIGHT := preload("res://scripts/world/afterdark_circuit.gd")
 const LIBRARY := preload("res://scripts/world/city_street_library.gd")
 const HERO := preload("res://scripts/world/city_hero.gd")
 const SHOPS := preload("res://scripts/market/street_shops.gd")
@@ -29,6 +30,7 @@ var last_attach_ms := 0.0
 var peak_attach_ms := 0.0
 var static_body: StaticBody3D
 var ground_body: StaticBody3D
+var water_shader: ShaderMaterial
 var apron_shader: ShaderMaterial
 var ground_materials: Array[ShaderMaterial] = []
 
@@ -41,6 +43,7 @@ func _ready() -> void:
     add_child(ground_body)
     _ground()
     _streets()
+    NIGHT.setup()
     _create_blocks()
     _landmarks()
     update_streaming(Vector3.ZERO,Vector3.ZERO)
@@ -49,6 +52,9 @@ func _ready() -> void:
 
 func set_dusk(on: bool) -> void:
     BATCH.set_dusk(on)
+    NIGHT.set_dusk(on)
+    if water_shader != null:
+        water_shader.set_shader_parameter("dusk_mix",float(on))
     if apron_shader != null:
         apron_shader.set_shader_parameter("dusk_mix",float(on))
     for material in ground_materials:
@@ -64,6 +70,9 @@ func _bare_mesh(title: String, center: Vector3, dimensions: Vector3, color: Colo
     elif shader != null:
         var material := ShaderMaterial.new()
         material.shader = shader
+        material.set_shader_parameter("afterdark_field",BATCH.CIRCUIT)
+        if shader==WATER:
+            water_shader=material
         if shader == ROAD_SHADER:
             material.set_shader_parameter("scan_asphalt",BATCH.ASPHALT_SCAN)
             material.set_shader_parameter("scan_repairs",BATCH.DIRT_ROAD)
@@ -240,7 +249,7 @@ func _create_blocks() -> void:
                 add_child(buildings)
                 for bounds in data.hulls:
                     BATCH.solid(buildings,bounds[0],bounds[1])
-            block_data[c] = {"detail":data.detail,"light":data.light,"finish":finish,"props":data.props}
+            block_data[c] = {"detail":data.detail,"light":data.light,"finish":finish,"props":data.props,"night":NIGHT.plan(c)}
 
 func _enable(c: Vector2i) -> void:
     if resident.has(c):
@@ -252,6 +261,7 @@ func _enable(c: Vector2i) -> void:
     BATCH.build(parent,block_data[c].detail,"Street facade",false,block_data[c].finish)
     BATCH.build(parent,block_data[c].light,"Signs and markers",true)
     LIBRARY.build(parent,block_data[c].props)
+    NIGHT.build(parent,block_data[c].night,block_data[c].finish)
     resident[c] = parent
     last_attach_ms = (Time.get_ticks_usec()-begin)/1000.0
     peak_attach_ms = maxf(peak_attach_ms,last_attach_ms)

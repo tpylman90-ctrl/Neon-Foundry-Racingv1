@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://assets/city/afterdark/circuit_light.gdshaderinc"
 render_mode specular_schlick_ggx;
 #include "res://assets/interiors/lighting/shop_bake.gdshaderinc"
 uniform sampler2D scan_wall : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -61,6 +62,9 @@ void fragment() {
         float inside = step(0.0,p.x)*step(p.x,1.0)*step(0.0,p.y)*step(p.y,1.0);
         vec4 field = texture(dusk_road_field,p);
         float bounce = (1.0-smoothstep(1.3,6.8,world_pos.y))*inside;
-        EMISSION = (vec3(.21,.08,.025)*field.r + vec3(.021,.11,.15)*field.g)*bounce;
+        vec4 circuit = night_district_field(world_pos.xz);
+        vec3 spill = circuit.rgb * (.06 + .20*max(ALBEDO,vec3(.15))) *
+            mix(1.0,.09,smoothstep(.4,9.8,world_pos.y));
+        EMISSION = (vec3(.21,.08,.025)*field.r + vec3(.021,.11,.15)*field.g)*bounce + spill;
     }
 }

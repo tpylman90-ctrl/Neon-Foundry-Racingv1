@@ -1,6 +1,7 @@
 extends RefCounted
 ## Spatial callers use one instance group per block/material, not per facade piece.
 const SURFACE := preload("res://assets/city/foundry_surface_pack.png")
+const CIRCUIT := preload("res://assets/city/afterdark/circuit_light.png")
 const DUSK_FIELD := preload("res://assets/city/dusk/dusk_road_field.png")
 const ASPHALT := preload("res://assets/city/road_grit.gdshader")
 const CITY_SURFACE := preload("res://assets/city/city_surface.gdshader")
@@ -43,6 +44,7 @@ static func _mesh(material: String, glow: bool) -> BoxMesh:
         mat.shader = ASPHALT if material=="asphalt" else CITY_SURFACE
         mat.set_shader_parameter("surface_pack",SURFACE)
         mat.set_shader_parameter("dusk_road_field",DUSK_FIELD)
+        mat.set_shader_parameter("afterdark_field",CIRCUIT)
         mat.set_shader_parameter("dusk_mix",float(dusk_enabled))
         if material=="asphalt":
             mat.set_shader_parameter("scan_asphalt",ASPHALT_SCAN)

@@ -108,12 +108,13 @@ func run() -> void:
             game._close_market()
         game._exit_market()
     var route: Array = [
-        ["City_1_Foundry_Press_Row",Vector3(-2.8,2.3,62.),Vector3(-8.0,1.8,100.),false],
-        ["City_2_Meridian_Gardens",Vector3(-352.0,2.6,226.),Vector3(-339.,2.3,257.),false],
-        ["City_3_Neon_Exchange",Vector3(-1.6,2.2,375.),Vector3(-13.,1.7,403.),false],
-        ["City_4_Canalworks",Vector3(269.,3.6,539.),Vector3(294.,1.9,559.),false],
-        ["City_5_Skyline_Heights",Vector3(3.7,2.5,823.),Vector3(19.,3.6,859.),false],
-        ["City_6_Meridian_Skyway",Vector3(-352.,16.1,437.),Vector3(-357.,12.9,515.),false],
+        ["Afterdark_1_Foundry",Vector3(1.2,2.7,105.),Vector3(-11.,3.45,133.),true],
+        ["Afterdark_2_Meridian",Vector3(-358.,2.9,237.),Vector3(-341.,3.5,268.),true],
+        ["Afterdark_3_Exchange",Vector3(2.5,2.65,388.),Vector3(-12.5,4.05,415.),true],
+        ["Afterdark_4_Canal",Vector3(285.,3.60,537.),Vector3(304.,3.50,558.),true],
+        ["Afterdark_5_Skyline",Vector3(-2.3,2.9,966.),Vector3(15.1,3.9,1001.),true],
+        ["Afterdark_6_Skyway",Vector3(-352.,16.1,437.),Vector3(-357.,12.9,515.),true],
+        ["Afterdark_7_Exchange_Original",Vector3(2.5,2.65,388.),Vector3(-12.5,4.05,415.),false],
     ]
     for point in route:
         var where: Vector3=point[1]
@@ -148,5 +149,5 @@ func run() -> void:
         quit(10)
         return
     DirAccess.remove_absolute(ProjectSettings.globalize_path(save))
-    print("INTERIOR_VIEWPORT: 25 engine frames")
+    print("INTERIOR_VIEWPORT: 26 engine frames")
     quit()

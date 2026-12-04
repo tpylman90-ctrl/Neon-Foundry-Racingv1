@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://assets/city/afterdark/circuit_light.gdshaderinc"
 render_mode specular_schlick_ggx;
 uniform sampler2D surface_pack : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D scan_asphalt : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -48,6 +49,12 @@ void fragment() {
         ALBEDO *= repaired * (1.0 - field.b * .54);
         ROUGHNESS = mix(ROUGHNESS,.49,field.a);
         vec3 lamp = field.r*vec3(.72,.30,.095) + field.g*vec3(.062,.32,.43);
-        EMISSION = lamp * (.21 + .075*patch_edge + field.a*.055);
+        vec4 circuit = night_district_field(uv) * side;
+        float wet = circuit.a * (.56 + broad.g*.44);
+        vec2 reflected = vec2(circuit.r,circuit.b);
+        float streak = mix(.69,1.0,smoothstep(.23,.83,grit.r));
+        ROUGHNESS = mix(ROUGHNESS,.32,wet*.85);
+        EMISSION = lamp * (.20 + .075*patch_edge + field.a*.055) +
+            circuit.rgb * (.17 + wet*.38) * (streak+.025*reflected.x);
     }
 }

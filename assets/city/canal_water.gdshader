@@ -1,5 +1,7 @@
 shader_type spatial;
+#include "res://assets/city/afterdark/circuit_light.gdshaderinc"
 render_mode cull_back;
+uniform float dusk_mix = 0.0;
 varying vec3 world_pos;
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -14,6 +16,11 @@ void fragment() {
     ALBEDO = mix(vec3(0.021, 0.105, 0.145), vec3(0.10, 0.27, 0.32), mica);
     ALBEDO *= 1.0 - bank * .58;
     EMISSION = vec3(.013, .035, .042) * mica;
+    if (dusk_mix > .5) {
+        vec2 pos = world_pos.xz;
+        pos.x = min(pos.x, 282.0) + 8.0 + wave*.25;
+        EMISSION += night_district_field(pos).rgb * (.04 + mica*.38);
+    }
     ROUGHNESS = 0.28 + bank * 0.2;
     METALLIC = 0.32;
 }

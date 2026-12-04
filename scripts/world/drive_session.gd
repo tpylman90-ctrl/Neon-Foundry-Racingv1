@@ -113,19 +113,19 @@ func _ready() -> void:
     env.ambient_light_energy = .87
     dusk_env = neutral_env.duplicate()
     var sunset := ProceduralSkyMaterial.new()
-    sunset.sky_top_color = Color("#243450")
-    sunset.sky_horizon_color = Color("#9f777f")
+    sunset.sky_top_color = Color("#0d1630")
+    sunset.sky_horizon_color = Color("#564863")
     sunset.sky_curve = .21
-    sunset.ground_horizon_color = Color("#53677f")
-    sunset.ground_bottom_color = Color("#38464f")
+    sunset.ground_horizon_color = Color("#282f51")
+    sunset.ground_bottom_color = Color("#151b30")
     var sky_evening := Sky.new()
     sky_evening.sky_material = sunset
     dusk_env.sky = sky_evening
     dusk_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    dusk_env.ambient_light_color = Color("#a2b9dd")
-    dusk_env.ambient_light_energy = .73
-    dusk_env.fog_light_color = Color("#75839d")
-    dusk_env.fog_density = .0019
+    dusk_env.ambient_light_color = Color("#a5bce8")
+    dusk_env.ambient_light_energy = .58
+    dusk_env.fog_light_color = Color("#414869")
+    dusk_env.fog_density = .0018
     mood = DUSK.new()
     mood.name = "DuskLook"
     add_child(mood)
@@ -135,14 +135,14 @@ func _ready() -> void:
 func _set_look(on: bool) -> void:
     dusk_on = on
     $Environment.environment = dusk_env if on else neutral_env
-    $Sun.rotation_degrees = Vector3(-13,-51,0) if on else Vector3(-26,-62,0)
-    $Sun.light_color = Color("#ffc795") if on else Color("#ffe2c0")
-    $Sun.light_energy = .77 if on else 1.10
+    $Sun.rotation_degrees = Vector3(-18,-51,0) if on else Vector3(-26,-62,0)
+    $Sun.light_color = Color("#b6c7f8") if on else Color("#ffe2c0")
+    $Sun.light_energy = .53 if on else 1.10
     $Sun.directional_shadow_max_distance = 68.0 if on else 77.0
     world.set_dusk(on)
     mood.set_active(on)
     mood.set_craft_at(craft.position,craft.rotation.y,world.elevation(craft.position))
-    look_button.text = "Look: Dusk" if on else "Look: Original"
+    look_button.text = "Look: Night" if on else "Look: Original"
     timing.clear()
     sample_cursor = 0
     warm_frames = 24
