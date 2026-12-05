@@ -3,8 +3,8 @@ const PLAN := preload("res://scripts/world/city_layout.gd")
 const BATCH := preload("res://scripts/world/city_batch.gd")
 const KIT := preload("res://scripts/world/city_street_library.gd")
 const ART := preload("res://scripts/world/city_art.gd")
-const WALLS := [Color("#926653"),Color("#b5a689"),Color("#6f6889"),Color("#547579"),Color("#8e9eaf")]
-const GLAZING := [Color("#324350"),Color("#35584e"),Color("#373555"),Color("#224f56"),Color("#334e6c")]
+const ARCH := preload("res://scripts/world/city_architecture.gd")
+
 
 static func profile(c: Vector2i) -> Dictionary:
     var center := PLAN.cell_center(c)
@@ -28,33 +28,27 @@ static func profile(c: Vector2i) -> Dictionary:
     var lights: Array = []
     var props := {}
     var hulls: Array[Array] = []
+    var glass: Array = []
+    var buildings: Array = []
+    var anchors := ARCH.layout_at(c)
     for i in lots.size():
         var lot := lots[i]
         var pos := lot.get_center()
         if d==1 and (i==1 or (i==2 and c.y%2==0)):
             _park(far,turf,props,pos,lot.size,c,i)
             continue
-        var w := lot.size.x*rng.randf_range(.52,.88)
-        var l := lot.size.y*rng.randf_range(.48,.78)
-        var h := rng.randf_range(8,22)
-        if d==2 or d==4:
-            h = rng.randf_range(26,69)
-        if d==3:
-            h = rng.randf_range(9,28)
-        var tint: Color = WALLS[d].lightened(rng.randf_range(0,.15))
-        var trim: Color = PLAN.COLORS[d]
+        var w := lot.size.x*rng.randf_range(.58,.90)
+        var l := lot.size.y*rng.randf_range(.52,.81)
+        var plan := Vector2(w,l)
         var at := Vector3(pos.x,0,pos.y)
-        BATCH.add(far,at+Vector3.UP*h*.5,Vector3(w,h,l),tint)
-        hulls.append([at+Vector3.UP*h*.5,Vector3(w,h,l)])
-        BATCH.add(far,at+Vector3.UP*(h+.45),Vector3(w*.93,1,l*.94),tint.darkened(.24))
-        if h>30:
-            var crown_h := h*rng.randf_range(.15,.25)
-            BATCH.add(far,at+Vector3.UP*(h+crown_h*.5),Vector3(w*.66,crown_h,l*.70),tint.lightened(.13))
-            BATCH.add(far,at+Vector3.UP*(h+crown_h+.2),Vector3(w*.59,.7,l*.63),trim.darkened(.20))
-        ART.facade(d,far,details,lights,at,w,h,l,tint,rng,i)
-        if d==3 and c.y%2==0:
-            for n in 3:
-                BATCH.add(details,at+Vector3((n-1)*4,1, l*.5+4),Vector3(3.5,2.0,5.4),trim.darkened(n*.12))
+        var hold := Rect2(pos-plan*.5-Vector2(2.6,2.6),plan+Vector2(5.2,5.2))
+        if c.y==0 and c.x in [2,3] and absf(pos.x)<80.:
+            continue
+        if not ARCH.safe(pos,plan) or _has_overlap(hold,anchors):
+            continue
+        var index := posmod(c.x*3+c.y*7+i*5,8)
+        var h: float=ARCH.BANK[d][index][4]*rng.randf_range(.78,1.17)
+        _add_building(d,index,at,w,h,l,c.x*97+c.y*69+i*38,false,far,glass,details,lights,hulls,buildings)
     if c.x==4:
         for x in [PLAN.CANAL_L-5.5, PLAN.CANAL_R+5.5]:
             _walkway(far,details,lights,Vector2(x,center.y),Vector2(9,hi.y-lo.y),PLAN.COLORS[d],d)
@@ -63,7 +57,65 @@ static func profile(c: Vector2i) -> Dictionary:
         _walkway(far,details,lights,center,hi-lo,PLAN.COLORS[d],d)
         ART.block_street(c,d,center,lo,hi,far,details,lights)
     KIT.apply_cell(props,c,d)
-    return {"far":far,"detail":details,"light":lights,"hulls":hulls,"turf":turf,"props":props}
+    # Infilled buildings are inserted only after the normal plot reservation pass.
+    var annex := {"far":[],"glass":[],"detail":[],"light":[],"hulls":[],"buildings":[]}
+    for row in anchors:
+        var p := Vector3(row[2],0.,row[3])
+        var signature := ARCH.SIGNATURE.has(row)
+        _add_building(row[0],row[1],p,row[4],row[6],row[5],int(row[2]+row[3]*3),signature,
+            annex.far,annex.glass,annex.detail,annex.light,annex.hulls,annex.buildings)
+
+    # Streetwall infill gives the larger blocks a lower, nearer layer along the drive.
+    # The first pass puts orthogonal envelopes around both the new and existing lots.
+    if c.x!=4:
+        var used: Array = buildings+annex.buildings
+        for side: int in [-1,1]:
+            for slot in 2:
+                var x: float=PLAN.X[c.x]+23.4 if side<0 else PLAN.X[c.x+1]-23.4
+                var z: float=lerpf(PLAN.Z[c.y],PLAN.Z[c.y+1],.26+slot*.48)
+                if c.y==0 and c.x in [2,3] and absf(x)<80.:
+                    continue
+                var p := Vector2(x,z)
+                var seed := c.x*91+c.y*73+side*7+slot*111
+                var w := 9.8+float(posmod(seed,6))*.64
+                var l := 12.+float(posmod(seed+4,7))*.87
+                if not ARCH.safe(p,Vector2(w,l)) or ARCH.in_landmark_forecourt(p):
+                    continue
+                var outside := Rect2(p-Vector2(w,l)*.5-Vector2(2.4,2.4),Vector2(w,l)+Vector2(4.8,4.8))
+                if _near_another(outside,used):
+                    continue
+                var index := posmod(seed,8)
+                var h: float=clampf(ARCH.BANK[d][index][4]*(.36+float(posmod(seed+7,4))*.052),8.8,31.)
+                _add_building(d,index,Vector3(x,0,z),w,h,l,seed,false,annex.far,annex.glass,annex.detail,annex.light,annex.hulls,annex.buildings)
+                used.append(annex.buildings.back())
+    return {"far":far,"detail":details,"light":lights,"hulls":hulls,"turf":turf,"props":props,"glass":glass,"buildings":buildings,"annex":annex}
+
+static func _near_another(test: Rect2, fits: Array) -> bool:
+    for record in fits:
+        var p: Vector3=record.position
+        var dim: Vector2=record.bounds
+        if test.intersects(Rect2(Vector2(p.x,p.z)-dim*.5,dim)):
+            return true
+    return false
+
+static func _has_overlap(held: Rect2, anchors: Array) -> bool:
+    for row in anchors:
+        var dim := Vector2(row[4],row[5])+Vector2(3.0,3.0)
+        var box := Rect2(Vector2(row[2],row[3])-dim*.5,dim)
+        if box.intersects(held):
+            return true
+    return false
+
+static func _add_building(d: int, v: int, p: Vector3, w: float, h: float, l: float, seed: int,
+        signature: bool, far: Array, glass: Array, detail: Array, light: Array, hulls: Array, buildings: Array) -> void:
+    var kit := ARCH.skin(d,v,p,w,h,l,seed)
+    far.append_array(kit.shell)
+    detail.append_array(kit.trim)
+    glass.append_array(kit.glass)
+    light.append_array(kit.glow)
+    hulls.append_array(kit.hulls)
+    buildings.append({"name":ARCH.describe(d,v),"district":d,"preset":v,"position":p,
+        "bounds":Vector2(w,l),"height":h,"signature":signature})
 
 static func _walkway(far: Array, details: Array, lights: Array, p: Vector2, size: Vector2, color: Color, d: int) -> void:
     var at := Vector3(p.x,0,p.y)

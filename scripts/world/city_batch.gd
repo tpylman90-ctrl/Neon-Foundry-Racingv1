@@ -4,6 +4,7 @@ const SURFACE := preload("res://assets/city/foundry_surface_pack.png")
 const CIRCUIT := preload("res://assets/city/afterdark/circuit_light.png")
 const DUSK_FIELD := preload("res://assets/city/dusk/dusk_road_field.png")
 const ASPHALT := preload("res://assets/city/road_grit.gdshader")
+const GLASS := preload("res://assets/city/architectural_glass.gdshader")
 const CITY_SURFACE := preload("res://assets/city/city_surface.gdshader")
 const ASPHALT_SCAN := preload("res://assets/city/materials/asphalt.png")
 const CONCRETE_SCAN := preload("res://assets/city/materials/concrete.png")
@@ -39,7 +40,13 @@ static func _mesh(material: String, glow: bool) -> BoxMesh:
         return meshes[key]
     var mesh := BoxMesh.new()
     mesh.size = Vector3.ONE
-    if (material=="asphalt" or SCANS.has(material)) and not glow:
+    if material=="architectural_glass" and not glow:
+        var glass := ShaderMaterial.new()
+        glass.shader=GLASS
+        glass.set_shader_parameter("dusk_mix",float(dusk_enabled))
+        glass.set_shader_parameter("afterdark_field",CIRCUIT)
+        mesh.material=glass
+    elif (material=="asphalt" or SCANS.has(material)) and not glow:
         var mat := ShaderMaterial.new()
         mat.shader = ASPHALT if material=="asphalt" else CITY_SURFACE
         mat.set_shader_parameter("surface_pack",SURFACE)
@@ -79,7 +86,7 @@ static func material_for(material: String) -> Material:
 static func set_dusk(active: bool) -> void:
     dusk_enabled = active
     for key in meshes:
-        if key=="asphalt" or SCANS.has(key):
+        if key in ["asphalt","architectural_glass"] or SCANS.has(key):
             var mat := (meshes[key] as BoxMesh).material as ShaderMaterial
             mat.set_shader_parameter("dusk_mix",float(active))
 

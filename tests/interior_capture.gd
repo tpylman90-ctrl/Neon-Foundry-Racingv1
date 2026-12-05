@@ -108,13 +108,15 @@ func run() -> void:
             game._close_market()
         game._exit_market()
     var route: Array = [
-        ["Afterdark_1_Foundry",Vector3(1.2,2.7,105.),Vector3(-11.,3.45,133.),true],
-        ["Afterdark_2_Meridian",Vector3(-358.,2.9,237.),Vector3(-341.,3.5,268.),true],
-        ["Afterdark_3_Exchange",Vector3(2.5,2.65,388.),Vector3(-12.5,4.05,415.),true],
-        ["Afterdark_4_Canal",Vector3(285.,3.60,537.),Vector3(304.,3.50,558.),true],
-        ["Afterdark_5_Skyline",Vector3(-2.3,2.9,966.),Vector3(15.1,3.9,1001.),true],
-        ["Afterdark_6_Skyway",Vector3(-352.,16.1,437.),Vector3(-357.,12.9,515.),true],
-        ["Afterdark_7_Exchange_Original",Vector3(2.5,2.65,388.),Vector3(-12.5,4.05,415.),false],
+        ["Cityform_1_Foundry",Vector3(-3.,4.0,112.),Vector3(-41.,7.30,137.),false],
+        ["Cityform_2_Meridian",Vector3(-349.,5.1,242.),Vector3(-307.,11.8,275.),false],
+        ["Cityform_3_Exchange",Vector3(-6.1,4.5,392.),Vector3(-49.,26.9,441.),true],
+        ["Cityform_4_Canalworks",Vector3(286.,5.2,540.),Vector3(313.,9.5,583.),false],
+        ["Cityform_5_Skyline",Vector3(4.2,6.9,952.),Vector3(57.,41.7,1010.),false],
+        ["Cityform_6_Tower_District",Vector3(-92.,55.0,812.),Vector3(33.,30.,1023.),false],
+        ["Cityform_7_Exchange_Daylight",Vector3(-6.1,4.5,392.),Vector3(-49.,26.9,441.),false],
+        ["Cityform_8_Meridian_Skyway",Vector3(-352.,16.1,437.),Vector3(-357.,12.9,515.),true],
+        ["Cityform_9_Ridge_Street",Vector3(-2.5,2.9,964.),Vector3(15.,8.,1001.),true]
     ]
     for point in route:
         var where: Vector3=point[1]
@@ -149,5 +151,5 @@ func run() -> void:
         quit(10)
         return
     DirAccess.remove_absolute(ProjectSettings.globalize_path(save))
-    print("INTERIOR_VIEWPORT: 26 engine frames")
+    print("INTERIOR_VIEWPORT: 28 engine frames")
     quit()

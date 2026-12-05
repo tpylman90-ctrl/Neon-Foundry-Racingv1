@@ -231,17 +231,17 @@ func _create_blocks() -> void:
             if c.y==0 and c.x in [2,3]:
                 # Do not stack procedural facades and their collision over the hero street.
                 # Keep only background buildings and curb props outside its footprint.
-                data.far = data.far.filter(func(item): return absf(item[0].origin.x)>80.)
                 data.detail = data.detail.filter(func(item): return absf(item[0].origin.x)>80.)
                 data.light = data.light.filter(func(item): return absf(item[0].origin.x)>80.)
-                data.hulls = data.hulls.filter(func(item): return absf(item[0].x)>80.)
             data.far = data.far.filter(func(item): return SHOPS.outside_shops(item[0].origin))
             data.detail = data.detail.filter(func(item): return SHOPS.outside_shops(item[0].origin))
             data.light = data.light.filter(func(item): return SHOPS.outside_shops(item[0].origin))
-            data.hulls = data.hulls.filter(func(item): return SHOPS.outside_shops(item[0],item[1].x*.5,item[1].z*.5))
+            for k in ["far","glass","detail","light","hulls","buildings"]:
+                data[k].append_array(data.annex[k])
             var finish: String = BATCH.PALETTES[PLAN.district(PLAN.cell_center(c))]
             LIBRARY.platforms(data.far,c)
             BATCH.build(self,data.far,"Skyline_%s_%s"%[x,z],false,finish)
+            BATCH.build(self,data.glass,"Architectural glass %s %s"%[x,z],false,"architectural_glass")
             BATCH.build(self,data.turf,"Planted ground_%s_%s"%[x,z],false,"grass")
             if not data.hulls.is_empty():
                 var buildings := StaticBody3D.new()
@@ -249,7 +249,7 @@ func _create_blocks() -> void:
                 add_child(buildings)
                 for bounds in data.hulls:
                     BATCH.solid(buildings,bounds[0],bounds[1])
-            block_data[c] = {"detail":data.detail,"light":data.light,"finish":finish,"props":data.props,"night":NIGHT.plan(c)}
+            block_data[c] = {"detail":data.detail,"light":data.light,"finish":finish,"props":data.props,"night":NIGHT.plan(c),"buildings":data.buildings,"glass_count":data.glass.size()}
 
 func _enable(c: Vector2i) -> void:
     if resident.has(c):

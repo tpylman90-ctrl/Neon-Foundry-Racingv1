@@ -3,6 +3,7 @@ const WORLD := preload("res://scripts/world/practice_world.gd")
 const PLAN := preload("res://scripts/world/city_layout.gd")
 const LIBRARY := preload("res://scripts/world/city_street_library.gd")
 const NIGHT := preload("res://scripts/world/afterdark_circuit.gd")
+const ARCH := preload("res://scripts/world/city_architecture.gd")
 var failed := false
 
 func _initialize() -> void:
@@ -71,6 +72,28 @@ func run() -> void:
     check(node_budget<=16,"Original street kit draw batches stay bounded per cell")
     print("AFTERDARK_SMOKE: %d kit meshes, %d used, %d placements, %d hubs, max %d groups/cell"%[
         NIGHT.meshes.size(),variants.size(),night_total,clusters,node_budget])
+    var model_count := 0
+    var arch_choices := {}
+    var arch_names: Array=[]
+    var glass_windows := 0
+    var highest := 0.
+    for block in scene.block_data.values():
+        glass_windows+=block.glass_count
+        model_count+=block.buildings.size()
+        for art in block.buildings:
+            arch_choices[art.name]=true
+            highest=maxf(highest,art.height)
+            var p: Vector3=art.position
+            check(ARCH.safe(Vector2(p.x,p.z),art.bounds),"Building lot protects road, water and shop access: "+art.name)
+            if art.signature: arch_names.append(art.name)
+    for district in ARCH.BANK:
+        for preset in district:
+            check(arch_choices.has(preset[0]),"The map features "+preset[0])
+    check(arch_names.size()==5,"Five custom landmark sites were reserved")
+    check(model_count>=165 and arch_choices.size()==40,"The map uses a substantial range of new building profiles")
+    check(highest>=108. and glass_windows>=2100,"Tall signatures and a citywide window layer")
+    print("CITY_ARCHITECTURE: %d buildings, %d unique profiles, %d signature sites, %d window groups, %.1f m tallest envelope"%[
+        model_count,arch_choices.size(),arch_names.size(),glass_windows,highest])
     var maximum_detail := 0
     var total_catalog := 0
     var peak_catalog := 0
